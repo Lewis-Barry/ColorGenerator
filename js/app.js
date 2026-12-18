@@ -480,18 +480,16 @@ function updateStatusBadge() {
   );
 }
 
-function refreshAnalysis({ rebuildSimulator = true } = {}) {
+function refreshAnalysis() {
   updateStatusBadge();
-  if (!simulatorOpen) return;
-  if (rebuildSimulator) renderSimulator();
-  else updateSimulatorContent();
+  updateSimulatorContent();
 }
 
 function renderPalette() {
   els.palette.innerHTML = state.swatches.map(swatchMarkup).join('');
   els.sizeSelect.value = String(state.swatches.length);
   updateToolbarInfo();
-  refreshAnalysis({ rebuildSimulator: true });
+  refreshAnalysis();
 }
 
 // Simulator rendering
@@ -736,14 +734,6 @@ function checkRowMarkup(check) {
 function updateSimulatorContent() {
   if (!simulatorOpen) return;
   const byId = new Map(state.swatches.map((swatch) => [swatch.id, swatch]));
-  for (const select of els.roleControls.querySelectorAll('.role-select')) {
-    const value = state.roleMap[select.dataset.role] ?? '';
-    select.value = byId.has(value) ? value : '';
-  }
-
-  const canonical = canonicalRoleMap(state.swatches);
-  els.resetRoles.disabled = ROLE_SLOTS.every((role) => state.roleMap[role] === canonical[role]);
-
   const hexOf = (role) => byId.get(state.roleMap[role])?.hex ?? '#000000';
   const background = hexOf('background');
   els.mockup.style.setProperty('--m-bg', background);
@@ -777,20 +767,6 @@ function updateSimulatorContent() {
   els.contrastBody.innerHTML = checks.map(checkRowMarkup).join('');
 }
 
-function renderSimulator() {
-  if (!simulatorOpen) return;
-  els.roleControls.innerHTML = ROLE_SLOTS.map((role) => {
-    const options = state.swatches
-      .map((swatch) => `<option value="${swatch.id}">${ROLE_LABELS[swatch.role]} · ${swatch.hex}</option>`)
-      .join('');
-    return `<label class="role-field">
-      <span class="role-field-label">${ROLE_LABELS[role]}</span>
-      <select class="role-select" data-role="${role}">${options}</select>
-    </label>`;
-  }).join('');
-  updateSimulatorContent();
-}
-
 function focusChecksSection() {
   els.checksTitle.focus({ preventScroll: true });
   els.checksTitle.scrollIntoView({ block: 'start' });
@@ -799,7 +775,7 @@ function focusChecksSection() {
 function setSimulatorOpen(open, { focusChecks = false, returnFocus = false } = {}) {
   const next = Boolean(open);
   if (simulatorOpen === next) {
-    if (next) renderSimulator();
+    if (next) updateSimulatorContent();
     if (next && focusChecks) focusChecksSection();
     return;
   }
@@ -812,7 +788,7 @@ function setSimulatorOpen(open, { focusChecks = false, returnFocus = false } = {
 
   if (next) {
     simulatorReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    renderSimulator();
+    updateSimulatorContent();
     els.simulator.showModal();
     els.simulator.scrollTop = 0;
     if (focusChecks) focusChecksSection();
@@ -835,7 +811,7 @@ function applySwatchHex(id, hex) {
   swatch.hex = hex;
   const article = els.palette.querySelector(`.swatch[data-id="${id}"]`);
   if (article) paintSwatchElement(article, swatch);
-  refreshAnalysis({ rebuildSimulator: true });
+  refreshAnalysis();
   saveWorkspace();
 }
 
@@ -1325,21 +1301,6 @@ function handlePaletteFocusIn(event) {
   });
 }
 
-function handleRoleChange(event) {
-  const select = event.target.closest('.role-select');
-  if (!select) return;
-  const role = select.dataset.role;
-  if (!ROLE_SLOTS.includes(role) || !swatchById(select.value)) return;
-  state.roleMap[role] = select.value;
-  updateSimulatorRoles();
-}
-
-function resetSimulatorRoles() {
-  state.roleMap = canonicalRoleMap(state.swatches);
-  updateSimulatorRoles();
-  showToast('Roles reset to the generated mapping.');
-}
-
 function copyAll() {
   const format = state.settings.format;
   copyText(
@@ -1491,8 +1452,6 @@ function bindEvents() {
   els.palette.addEventListener('keydown', handlePaletteKeydown);
   els.palette.addEventListener('focusin', handlePaletteFocusIn);
 
-  els.roleControls.addEventListener('change', handleRoleChange);
-  els.resetRoles.addEventListener('click', resetSimulatorRoles);
 
   els.savedClose.addEventListener('click', () => closeDialog(els.savedDialog));
   els.savedSaveButton.addEventListener('click', handleSaveButton);
@@ -1563,8 +1522,6 @@ function cacheElements() {
     simulatorRotate: $('simulator-rotate'),
     simulatorSettings: $('simulator-settings'),
     simulatorClose: $('simulator-close'),
-    roleControls: $('role-controls'),
-    resetRoles: $('reset-roles'),
     mockup: $('mockup'),
     checksTitle: $('checks-title'),
     checksSummary: $('checks-summary'),

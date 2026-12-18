@@ -109,7 +109,7 @@ The tests use Node's built-in test runner and were last run on Node 26.
 
 | Path | Contents |
 |---|---|
-| `index.html`, `styles.css` | Page and styling |
+| `index.html`, `styles.css`, `favicon.svg` | Page, styling and browser tab icon |
 | `js/app.js` | Interface, storage, undo and share links |
 | `js/generate.js` | Harmony rules and the contrast-constrained generator |
 | `js/color.js` | Colour conversion and WCAG contrast |

@@ -44,7 +44,7 @@ The toolbar badge reads "AA pass" when every pairing meets its ratio. Select the
 |---|---|
 | Colour mode | Any, monochrome, analogous, complementary, split-complementary, triadic, tetradic |
 | Canvas | Any, light UI, dark UI |
-| Background and text | Neutral (near-grey, the default) or tinted |
+| Background and text | Tinted (the default) or neutral (near-grey) |
 
 Lock a swatch to keep its colour while the others regenerate. Type a brand colour into the accent swatch, lock it, and generate a palette around it.
 

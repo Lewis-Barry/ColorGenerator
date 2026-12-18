@@ -162,16 +162,22 @@ function polarityFor(hex) {
 function hueAnchors(fixed, schemeKey, rng) {
   const scheme = HARMONY_SCHEMES[schemeKey];
   const accentOffset = pick(scheme.accentOffsets, rng);
+  // Surface takes a scheme hue the accent leaves free; schemes with one accent hue share it.
+  const spare = scheme.accentOffsets.filter((offset) => offset !== accentOffset);
+  const surfaceOffset = spare.length ? pick(spare, rng) : accentOffset;
 
   if (fixed.accent) {
     const accentHue = hexToOklch(fixed.accent).h;
-    return { baseHue: wrapHue(accentHue - accentOffset), accentHue };
+    const baseHue = wrapHue(accentHue - accentOffset);
+    return { baseHue, accentHue, surfaceHue: wrapHue(baseHue + surfaceOffset) };
   }
 
   let x = 0;
   let y = 0;
   let weightTotal = 0;
-  for (const role of ['background', 'surface', 'text', 'muted']) {
+  // A locked surface sits off the base hue, so it anchors the base only when nothing else does.
+  const anchors = ['background', 'text', 'muted'].filter((role) => fixed[role]);
+  for (const role of anchors.length ? anchors : ['surface']) {
     if (!fixed[role]) continue;
     const colour = hexToOklch(fixed[role]);
     const weight = Math.max(0.008, colour.c);
@@ -182,7 +188,7 @@ function hueAnchors(fixed, schemeKey, rng) {
   }
 
   const baseHue = weightTotal > 0 ? wrapHue((Math.atan2(y, x) * 180) / Math.PI) : rand(rng, 0, 360);
-  return { baseHue, accentHue: wrapHue(baseHue + accentOffset) };
+  return { baseHue, accentHue: wrapHue(baseHue + accentOffset), surfaceHue: wrapHue(baseHue + surfaceOffset) };
 }
 
 function fixedConflictsFor(fixed, pairs) {
@@ -384,7 +390,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
   const { hasSurface, hasMuted, coreRoles, pairs } = constraintsForSize(size);
   const schemeKey =
     preferredScheme && HARMONY_SCHEMES[preferredScheme] ? preferredScheme : pick(SCHEME_KEYS, rng);
-  const { baseHue, accentHue } = hueAnchors(fixed, schemeKey, rng);
+  const { baseHue, accentHue, surfaceHue } = hueAnchors(fixed, schemeKey, rng);
   const requestedPolarity =
     preferredPolarity === 'light' || preferredPolarity === 'dark' ? preferredPolarity : null;
 
@@ -466,7 +472,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
     } else if (!fixed.background && !fixed.surface) {
       const mode = strictPolarity ? preferred : attempt < half ? preferred : oppositeMode;
       bgHex = templateColor('background', mode, baseHue, rng, null, neutral);
-      surfaceHex = templateColor('surface', mode, baseHue, rng, bgHex, neutral);
+      surfaceHex = templateColor('surface', mode, surfaceHue, rng, bgHex, neutral);
       generatedBg = true;
       generatedSurface = true;
     } else if (fixed.background) {
@@ -475,10 +481,10 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       if (strictPolarity) {
         surfaceHex =
           slot === 1
-            ? templateColor('surface', preferred, baseHue, rng, bgHex, neutral)
+            ? templateColor('surface', preferred, surfaceHue, rng, bgHex, neutral)
             : companionLayer(bgHex, slot === 3 ? 'background' : 'surface', rng);
-      } else if (slot === 1) surfaceHex = templateColor('surface', 'light', baseHue, rng, bgHex, neutral);
-      else if (slot === 2) surfaceHex = templateColor('surface', 'dark', baseHue, rng, bgHex, neutral);
+      } else if (slot === 1) surfaceHex = templateColor('surface', 'light', surfaceHue, rng, bgHex, neutral);
+      else if (slot === 2) surfaceHex = templateColor('surface', 'dark', surfaceHue, rng, bgHex, neutral);
       else surfaceHex = companionLayer(bgHex, slot === 3 ? 'background' : 'surface', rng);
       generatedSurface = true;
     } else {

@@ -25,7 +25,7 @@ const WORKSPACE_KEY = 'palette-studio.workspace.v1';
 const SAVED_KEY = 'palette-studio.saved.v1';
 const PALETTE_SIZES = [3, 4, 5, 6, 7, 8];
 const DEFAULT_SIZE = 5;
-const DEFAULT_SETTINGS = { scheme: null, polarity: null, tint: 'neutral', format: 'hex' };
+const DEFAULT_SETTINGS = { scheme: null, polarity: null, tint: 'tinted', format: 'hex' };
 const UNDO_LIMIT = 50;
 const EXPORTS = {
   css: { build: buildCssExport, file: 'palette-studio.css', mime: 'text/css' },
@@ -101,7 +101,7 @@ function sanitiseSettings(raw) {
   const scheme =
     typeof raw.scheme === 'string' && Object.hasOwn(HARMONY_SCHEMES, raw.scheme) ? raw.scheme : null;
   const polarity = raw.polarity === 'light' || raw.polarity === 'dark' ? raw.polarity : null;
-  const tint = raw.tint === 'tinted' ? 'tinted' : 'neutral';
+  const tint = raw.tint === 'neutral' ? 'neutral' : 'tinted';
   const format = Object.hasOwn(COLOR_FORMATS, raw.format) ? raw.format : 'hex';
   return { scheme, polarity, tint, format };
 }

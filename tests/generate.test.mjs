@@ -521,3 +521,20 @@ test('adding a surface or muted swatch still works when existing colours already
     assert.ok(failingPairs(full).length > 0, 'existing failures remain visible');
   }
 });
+
+test('a fresh tinted surface sits on a scheme hue the accent leaves free', () => {
+  const gap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  let checked = 0;
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const { swatches } = generateFresh({ size: 5, scheme: 'triadic', rng: createRng(seed) });
+    assertCompliant(swatches, `triadic surface ${seed}`);
+    const [background, accent, surface] = ['background', 'accent', 'surface'].map((role) =>
+      hexToOklch(swatches.find((swatch) => swatch.role === role).hex),
+    );
+    if (Math.min(background.c, accent.c, surface.c) < 0.03) continue; // hue is unreliable near grey
+    assert.ok(gap(surface.h, background.h) > 90, `surface vs background, seed ${seed}`);
+    assert.ok(gap(surface.h, accent.h) > 90, `surface vs accent, seed ${seed}`);
+    checked += 1;
+  }
+  assert.ok(checked > 40, `only ${checked} palettes were colourful enough to check`);
+});

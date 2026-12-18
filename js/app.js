@@ -622,7 +622,7 @@ function seriesMockupMarkup(hexes) {
     .map((units, index) => `${hexes[index]} ${turn}% ${(turn += (units / total) * 100)}%`)
     .join(', ');
 
-  const subjects = [['Design', 'Studio 2'], ['Biology', 'Lab 4'], ['Spanish', 'Room 18'], ['Music', 'Hall 1']];
+  const subjects = [['Type', 'Studio 2'], ['Colour', 'Studio 5'], ['Layout', 'Room 18'], ['Motion', 'Lab 4']];
   const timetable = [
     ['09:00', [0, 1, null, 0, 2]],
     ['11:00', [1, null, 3, 1, 0]],
@@ -634,7 +634,7 @@ function seriesMockupMarkup(hexes) {
       <h4 id="sales-title" class="preview-label">Sales dashboard</h4>
       <div class="preview-page">
         <div class="preview-nav">
-          <div class="preview-brand"><span class="market-mark">◆</span> adventure<span class="brand-light">works</span></div>
+          <div class="preview-brand"><span class="market-mark">◆</span> adventureworks<span class="brand-light">cycles</span></div>
           <div class="preview-nav-links"><span>Sales</span><span>Stock</span><span>Dealers</span></div>
           <span class="preview-nav-action">January to June <span>⌄</span></span>
         </div>
@@ -693,7 +693,7 @@ function seriesMockupMarkup(hexes) {
       <h4 id="classes-title" class="preview-label">Course timetable</h4>
       <div class="preview-page">
         <div class="preview-nav">
-          <div class="preview-brand"><span class="market-mark">▣</span> bellows<span class="brand-light">college</span></div>
+          <div class="preview-brand"><span class="market-mark">▣</span> graphic design <span class="brand-light">institute</span></div>
           <div class="preview-nav-links"><span>Timetable</span><span>Courses</span><span>Library</span></div>
           <span class="preview-nav-action">Week 6 <span>⌄</span></span>
         </div>

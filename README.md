@@ -116,3 +116,7 @@ The tests use Node's built-in test runner and were last run on Node 26.
 | `js/derive.js` | Derived colours |
 | `js/export.js` | CSS, Tailwind, JSON and ASE exports |
 | `tests/` | Generator, colour and export tests |
+
+## Licence
+
+GNU General Public License v3.0. The full text is in `LICENSE`.

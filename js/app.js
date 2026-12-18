@@ -598,6 +598,127 @@ function mockupMarkup() {
     </section>`;
 }
 
+// Previews for palettes with colours beyond the five roles. The accent and up to three
+// spare colours become data series, each with a black or white label colour.
+function seriesMockupMarkup(hexes) {
+  const count = hexes.length;
+  const fill = (index, extra = '') =>
+    `style="--c:${hexes[index % count]};--on:${bestOverlayColor(hexes[index % count])};${extra}"`;
+  const key = (label, index) => `<span class="series-key"><i ${fill(index)}></i>${label}</span>`;
+
+  const categories = ['Bikes', 'Components', 'Clothing', 'Accessories'].slice(0, count);
+  const months = [
+    ['Jan', [26, 12, 9, 6]],
+    ['Feb', [30, 14, 8, 7]],
+    ['Mar', [28, 17, 11, 8]],
+    ['Apr', [35, 16, 12, 9]],
+    ['May', [38, 19, 13, 10]],
+    ['Jun', [42, 20, 15, 11]],
+  ];
+  const totals = categories.map((_, index) => months.reduce((sum, [, units]) => sum + units[index], 0));
+  const total = totals.reduce((sum, units) => sum + units, 0);
+  let turn = 0;
+  const donut = totals
+    .map((units, index) => `${hexes[index]} ${turn}% ${(turn += (units / total) * 100)}%`)
+    .join(', ');
+
+  const subjects = [['Design', 'Studio 2'], ['Biology', 'Lab 4'], ['Spanish', 'Room 18'], ['Music', 'Hall 1']];
+  const timetable = [
+    ['09:00', [0, 1, null, 0, 2]],
+    ['11:00', [1, null, 3, 1, 0]],
+    ['13:00', [null, 2, 0, null, 3]],
+    ['15:00', [3, 0, 1, 2, null]],
+  ];
+
+  return `<section class="preview-block" aria-labelledby="sales-title">
+      <h4 id="sales-title" class="preview-label">Sales dashboard</h4>
+      <div class="preview-page">
+        <div class="preview-nav">
+          <div class="preview-brand"><span class="market-mark">◆</span> adventure<span class="brand-light">works</span></div>
+          <div class="preview-nav-links"><span>Sales</span><span>Stock</span><span>Dealers</span></div>
+          <span class="preview-nav-action">January to June <span>⌄</span></span>
+        </div>
+        <div class="app-content">
+          <div class="app-heading"><div><h5>Sales by category</h5><p>Units sold across all dealers.</p></div><span class="preview-button">Export report</span></div>
+          <div class="app-grid">
+            <div class="app-card">
+              <div class="app-card-head"><strong>Monthly sales</strong><span class="series-legend">${categories.map(key).join('')}</span></div>
+              <div class="sales-bars" aria-hidden="true">${months
+                .map(([, units]) => `<div>${categories.map((_, index) => `<i ${fill(index, `height:${units[index]}%`)}></i>`).join('')}</div>`)
+                .join('')}</div>
+              <div class="chart-labels">${months.map(([month]) => `<span>${month}</span>`).join('')}</div>
+            </div>
+            <div class="app-card">
+              <div class="app-card-head"><strong>Share of sales</strong><span>${(total * 10).toLocaleString('en-GB')} units</span></div>
+              <div class="sales-share">
+                <div class="sales-donut" style="background:conic-gradient(${donut})" aria-hidden="true"></div>
+                <ul>${categories
+                  .map((label, index) => `<li><i ${fill(index)}></i>${label}<b>${Math.round((totals[index] / total) * 100)}%</b></li>`)
+                  .join('')}</ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="preview-block" aria-labelledby="toys-title">
+      <h4 id="toys-title" class="preview-label">Toy shop website</h4>
+      <div class="preview-page">
+        <div class="preview-nav">
+          <div class="preview-brand"><span class="market-mark">●</span> tailspin<span class="brand-light">toys</span></div>
+          <div class="preview-nav-links"><span>New toys</span><span>Shop by age</span><span>Gift cards</span></div>
+          <span class="preview-nav-action">Your basket <span>↗</span></span>
+        </div>
+        <div class="market-hero">
+          <div class="market-copy">
+            <h5>Toys for<br>every age</h5>
+            <p>Shop building blocks, puzzles and games for children up to 12.</p>
+            <span class="preview-button">Shop toys <span>↗</span></span>
+          </div>
+          <div class="market-art toys-art" aria-hidden="true">
+            <i class="toy-roof" ${fill(3)}></i><i class="toy-ball" ${fill(1)}></i>
+            <i class="toy-beam" ${fill(2)}></i>
+            <i class="toy-block toy-block-one" ${fill(0)}></i><i class="toy-block toy-block-two" ${fill(1)}></i>
+          </div>
+        </div>
+        <div class="toys-ages">
+          <strong>Shop by age</strong>
+          <div>${['0 to 2 years', '3 to 5 years', '6 to 8 years', '9 to 12 years']
+            .map((label, index) => `<span class="series-chip" ${fill(index)}>${label}</span>`)
+            .join('')}</div>
+        </div>
+      </div>
+    </section>
+    <section class="preview-block" aria-labelledby="classes-title">
+      <h4 id="classes-title" class="preview-label">Course timetable</h4>
+      <div class="preview-page">
+        <div class="preview-nav">
+          <div class="preview-brand"><span class="market-mark">▣</span> bellows<span class="brand-light">college</span></div>
+          <div class="preview-nav-links"><span>Timetable</span><span>Courses</span><span>Library</span></div>
+          <span class="preview-nav-action">Week 6 <span>⌄</span></span>
+        </div>
+        <div class="app-content">
+          <div class="app-heading"><div><h5>Your week</h5><p>15 classes from Monday to Friday.</p></div><span class="preview-button">+ Add a class</span></div>
+          <div class="timetable">
+            <span></span>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day) => `<b>${day}</b>`).join('')}
+            ${timetable
+              .map(
+                ([time, slots]) =>
+                  `<small>${time}</small>${slots
+                    .map((slot) => {
+                      if (slot === null) return '<div class="timetable-free"></div>';
+                      const [subject, room] = subjects[slot % count];
+                      return `<div class="timetable-class" ${fill(slot)}>${subject}<small>${room}</small></div>`;
+                    })
+                    .join('')}`,
+              )
+              .join('')}
+          </div>
+        </div>
+      </div>
+    </section>`;
+}
+
 function resultMarkup(pass) {
   return `<span class="result ${pass ? 'result-pass' : 'result-fail'}"><svg class="icon" aria-hidden="true"><use href="#i-${pass ? 'check' : 'close'}"></use></svg>${pass ? 'Pass' : 'Fail'}</span>`;
 }
@@ -641,7 +762,11 @@ function updateSimulatorContent() {
   );
   els.mockup.style.setProperty('--m-on-accent', derived['on-accent']);
   els.mockup.style.setProperty('--m-accent-text', derived['accent-text']);
-  els.mockup.innerHTML = mockupMarkup();
+  // Colours with no role get their own previews, so every swatch appears somewhere.
+  const assigned = new Set(ROLE_SLOTS.map((role) => state.roleMap[role]));
+  const spare = state.swatches.filter((swatch) => !assigned.has(swatch.id)).map((swatch) => swatch.hex);
+  els.mockup.innerHTML =
+    (spare.length ? seriesMockupMarkup([hexOf('accent'), ...spare.slice(0, 3)]) : '') + mockupMarkup();
 
   const checks = getChecks();
   const failing = checks.filter((check) => !check.pass).length;

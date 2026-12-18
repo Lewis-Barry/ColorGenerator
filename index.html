@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Palette studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-sparkles" viewBox="0 0 24 24">
+      <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/>
+      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>
+      <path d="M5 14l.6 1.6L7 16.2l-1.4.6L5 18.4l-.6-1.6L3 16.2l1.4-.6L5 14z"/>
+    </symbol>
+    <symbol id="i-panels" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2"/>
+      <path d="M14 4v16M7 9h4M7 13h4"/>
+    </symbol>
+    <symbol id="i-bookmark-plus" viewBox="0 0 24 24">
+      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>
+      <path d="M12 8v6M9 11h6"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+      <path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/>
+    </symbol>
+    <symbol id="i-code" viewBox="0 0 24 24">
+      <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2"/>
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
+    </symbol>
+    <symbol id="i-droplet" viewBox="0 0 24 24">
+      <path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>
+    </symbol>
+    <symbol id="i-lock-open" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="10" rx="2"/>
+      <path d="M8 11V7a4 4 0 0 1 7.5-2"/>
+    </symbol>
+    <symbol id="i-lock-closed" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="10" rx="2"/>
+      <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.5 4.5L19 7.5"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="M12 4l9 16H3L12 4z"/>
+      <path d="M12 10v4M12 17h.01"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>
+    </symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24">
+      <path d="M1 4v6h6"/>
+      <path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/>
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24">
+      <path d="M4 7h16M4 12h16M4 17h16"/>
+      <circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"/>
+      <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/>
+      <circle cx="8" cy="17" r="2" fill="currentColor" stroke="none"/>
+    </symbol>
+  </svg>
+
+  <header class="toolbar">
+    <div class="brand">
+      <span class="logo-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <h1>Palette studio</h1>
+    </div>
+
+    <div class="toolbar-group toolbar-primary">
+      <label class="size-control" for="palette-size">
+        <span class="size-label">Size</span>
+        <select id="palette-size">
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="7">7</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <button id="generate-button" class="button button-primary" type="button" title="Generate palette (Space)">
+        <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+        <span>Generate</span>
+      </button>
+      <button id="undo-button" class="icon-button" type="button" aria-label="Undo the last change" title="Undo the last change (Ctrl+Z)" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+      </button>
+      <div id="scheme-chip" class="scheme-chip" aria-live="polite" title="Current harmony and canvas">
+        <span id="scheme-label">Analogous</span>
+        <span class="chip-dot" aria-hidden="true">·</span>
+        <span id="polarity-label">Light UI</span>
+      </div>
+      <button id="status-badge" class="status-badge status-pass" type="button" title="Open contrast checks">
+        <svg class="icon" aria-hidden="true"><use id="status-icon-use" href="#i-check"></use></svg>
+        <span id="status-text">AA pass</span>
+      </button>
+      <button id="settings-button" class="icon-button" type="button" aria-label="Open generation settings" title="Open generation settings">
+        <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+      </button>
+    </div>
+
+    <div class="toolbar-spacer"></div>
+
+    <div class="toolbar-group toolbar-actions">
+      <label class="size-control" for="color-format">
+        <span class="size-label">Copy as</span>
+        <select id="color-format">
+          <option value="hex">HEX</option>
+          <option value="rgb">RGB</option>
+          <option value="hsl">HSL</option>
+          <option value="oklch">OKLCH</option>
+        </select>
+      </label>
+      <button id="copy-all-button" class="button" type="button" title="Copy every colour, one per line">
+        <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+        <span>Copy all</span>
+      </button>
+      <button id="save-button" class="icon-button" type="button" aria-label="Save palette" title="Save palette">
+        <svg class="icon" aria-hidden="true"><use href="#i-bookmark-plus"></use></svg>
+      </button>
+      <button id="saved-button" class="icon-button" type="button" aria-label="Open saved palettes" title="Open saved palettes">
+        <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+      </button>
+      <button id="export-button" class="button" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>
+        <span>Export</span>
+      </button>
+      <button id="simulator-button" class="button" type="button" aria-expanded="false" aria-controls="simulator">
+        <svg class="icon" aria-hidden="true"><use href="#i-panels"></use></svg>
+        <span id="simulator-button-label">Simulator</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section id="palette" class="palette" aria-label="Palette colours"></section>
+
+    <dialog id="simulator" class="simulator" aria-labelledby="simulator-title" hidden>
+      <div class="panel-header">
+        <div>
+          <h2 id="simulator-title">Palette simulator</h2>
+        </div>
+        <button id="simulator-rotate" class="button simulator-rotate" type="button" aria-label="Rotate palette roles" title="Rotate palette roles">
+          <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+          <span>Rotate</span>
+        </button>
+        <button id="simulator-generate" class="button button-primary simulator-generate" type="button" aria-label="Generate palette" title="Generate palette">
+          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+          <span>Generate</span>
+        </button>
+        <button id="simulator-settings" class="icon-button" type="button" aria-label="Open generation settings" title="Open generation settings">
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+        </button>
+        <button id="simulator-close" class="icon-button" type="button" aria-label="Close simulator" title="Close simulator">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="simulator-content">
+        <section class="simulator-controls" aria-labelledby="roles-title">
+          <div class="simulator-controls-heading">
+            <div>
+              <h3 id="roles-title">Colour roles</h3>
+              <p>Select a colour for each role. Rotation can change contrast.</p>
+            </div>
+            <button id="reset-roles" class="button button-small" type="button" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+              <span>Reset roles</span>
+            </button>
+          </div>
+          <div id="role-controls" class="role-grid" aria-label="Colour roles"></div>
+        </section>
+
+        <section class="showcase-section" aria-labelledby="mockup-title">
+          <div class="showcase-intro">
+            <h3 id="mockup-title">Palette previews</h3>
+          </div>
+          <div id="mockup" class="mockup"></div>
+        </section>
+
+        <section class="sim-section" aria-labelledby="checks-title">
+          <h3 id="checks-title" tabindex="-1">Contrast checks</h3>
+          <p id="checks-summary" class="checks-summary"></p>
+          <div class="table-wrap">
+            <table class="contrast-table">
+              <caption class="sr-only">Active role pairings for the current palette</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Pair</th>
+                  <th scope="col">Ratio</th>
+                  <th scope="col"><span class="th-main">Body text</span><span class="th-threshold">4.5:1</span></th>
+                  <th scope="col"><span class="th-main">Large text</span><span class="th-threshold">3:1</span></th>
+                  <th scope="col"><span class="th-main">UI components</span><span class="th-threshold">3:1</span></th>
+                </tr>
+              </thead>
+              <tbody id="contrast-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </dialog>
+  </main>
+
+  <dialog id="saved-dialog" class="app-dialog" aria-labelledby="saved-title">
+    <div class="dialog-header">
+      <h2 id="saved-title">Saved palettes</h2>
+      <button id="saved-close" class="icon-button" type="button" aria-label="Close saved palettes" title="Close saved palettes">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </div>
+    <div class="saved-top">
+      <button id="saved-save-button" class="button button-primary" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-bookmark-plus"></use></svg>
+        <span>Save palette</span>
+      </button>
+      <p class="dialog-hint">Saved in this browser.</p>
+    </div>
+    <div id="saved-list" class="saved-list"></div>
+  </dialog>
+
+  <dialog id="export-dialog" class="app-dialog app-dialog-wide" aria-labelledby="export-title">
+    <div class="dialog-header">
+      <h2 id="export-title">Export</h2>
+      <button id="export-close" class="icon-button" type="button" aria-label="Close export" title="Close export">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </div>
+    <p id="export-warning" class="notice notice-warning" hidden></p>
+    <label class="size-control export-format" for="export-format">
+      <span class="size-label">Format</span>
+      <select id="export-format">
+        <option value="css">CSS variables</option>
+        <option value="tailwind">Tailwind colours</option>
+        <option value="json">Design tokens (JSON, for Figma plugins)</option>
+        <option value="ase">Adobe swatches (.ase)</option>
+      </select>
+    </label>
+    <p class="dialog-hint">Colours follow the active simulator roles. Text on accent, link, state, status and ramp colours are derived from them.</p>
+    <div id="export-preview" class="export-preview" aria-hidden="true"></div>
+    <pre id="export-code" class="export-code" tabindex="0" aria-label="Export code"></pre>
+    <div class="dialog-actions">
+      <button id="copy-link-button" class="button" type="button" title="Copy a link that opens this palette">
+        <svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg>
+        <span>Copy link</span>
+      </button>
+      <button id="export-copy" class="button" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+        <span>Copy code</span>
+      </button>
+      <button id="export-download" class="button button-primary" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+        <span>Download file</span>
+      </button>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="app-dialog app-dialog-small" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <h2 id="settings-title">Generation settings</h2>
+      <button id="settings-close" class="icon-button" type="button" aria-label="Close generation settings" title="Close generation settings">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </div>
+    <form id="settings-form" class="settings-form">
+      <fieldset class="settings-group">
+        <legend>Colour mode</legend>
+        <div class="choice-grid scheme-grid">
+          <label class="choice choice-wide"><input type="radio" name="scheme" value=""><span class="choice-body">Any</span></label>
+          <label class="choice"><input type="radio" name="scheme" value="monochrome"><span class="choice-body">Monochrome</span></label>
+          <label class="choice"><input type="radio" name="scheme" value="analogous"><span class="choice-body">Analogous</span></label>
+          <label class="choice"><input type="radio" name="scheme" value="complementary"><span class="choice-body">Complementary</span></label>
+          <label class="choice"><input type="radio" name="scheme" value="split"><span class="choice-body">Split-complementary</span></label>
+          <label class="choice"><input type="radio" name="scheme" value="triadic"><span class="choice-body">Triadic</span></label>
+          <label class="choice"><input type="radio" name="scheme" value="tetradic"><span class="choice-body">Tetradic</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="settings-group">
+        <legend>Canvas</legend>
+        <div class="choice-grid canvas-grid">
+          <label class="choice"><input type="radio" name="polarity" value=""><span class="choice-body">Any</span></label>
+          <label class="choice"><input type="radio" name="polarity" value="light"><span class="choice-body">Light UI</span></label>
+          <label class="choice"><input type="radio" name="polarity" value="dark"><span class="choice-body">Dark UI</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="settings-group">
+        <legend>Background and text</legend>
+        <div class="choice-grid scheme-grid">
+          <label class="choice"><input type="radio" name="tint" value="neutral"><span class="choice-body">Neutral</span></label>
+          <label class="choice"><input type="radio" name="tint" value="tinted"><span class="choice-body">Tinted</span></label>
+        </div>
+      </fieldset>
+      <p class="dialog-hint">Locked swatches keep their colours and roles. Unlock one if the chosen settings conflict.</p>
+      <div class="dialog-actions">
+        <button id="settings-cancel" class="button" type="button">Cancel</button>
+        <button id="settings-apply" class="button button-primary" type="submit">Apply and generate</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="conflict-dialog" class="app-dialog" aria-labelledby="conflict-title">
+    <h2 id="conflict-title">Locked colour conflict</h2>
+    <p id="conflict-message" class="dialog-message"></p>
+    <ul id="conflict-list" class="conflict-list"></ul>
+    <div id="conflict-actions" class="conflict-actions"></div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="app-dialog app-dialog-small" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message" class="dialog-message"></p>
+    <div class="dialog-actions">
+      <button id="confirm-cancel" class="button" type="button"></button>
+      <button id="confirm-ok" class="button button-primary" type="button"></button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

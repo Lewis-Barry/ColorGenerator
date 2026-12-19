@@ -1861,8 +1861,19 @@ button.status-badge:hover {
 #adjust-brightness { background: linear-gradient(to right, #111, #fff); }
 #adjust-temperature { background: linear-gradient(to right, #365fca, #fff, #ee9b32); }
 
-.mood-options {
+/* the form scrolls, not the fieldset: Chrome does not clip a shrunken fieldset, so chips spilled under the buttons */
+#mood-form {
   overflow-y: auto;
+}
+
+#mood-form .dialog-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  background: var(--surface);
+}
+
+.mood-options {
   padding: 2px;
 }
 

@@ -1,21 +1,79 @@
-export const MOOD_COLOURS = {
-  red: { hue: 25, words: ['love', 'passion', 'energy', 'danger', 'power', 'intensity'] },
-  pink: { hue: 350, words: ['romance', 'delicacy', 'softness', 'nurture', 'optimism', 'playfulness', 'fun'] },
-  blue: { hue: 250, words: ['wisdom', 'dependability', 'calm', 'peace', 'relaxation', 'coolness', 'sadness'] },
-  green: { hue: 145, words: ['nature', 'freshness', 'health', 'renewal', 'prosperity', 'jealousy'] },
-  yellow: { hue: 100, words: ['hope', 'optimism', 'fun', 'joy', 'happiness', 'warmth', 'danger', 'caution'] },
-  orange: { hue: 45, words: ['energy', 'warmth', 'optimism', 'abundance', 'kindness', 'warning', 'danger'] },
-  purple: { hue: 310, words: ['royalty', 'nobility', 'glamour', 'mystery', 'luxury'] },
-  black: { hue: null, words: ['elegance', 'power', 'sophistication', 'strength', 'luxury', 'sadness', 'grief'] },
-  white: { hue: null, words: ['purity', 'simplicity', 'tranquillity', 'peace', 'openness'] },
+// OKLCH accent and companion hues, target chroma, canvas bias (-1 dark to +1 light).
+// A neutral contributes its undertone and canvas, not a competing accent.
+const mood = (accent, base, chroma, tone) => ({ accent, base, chroma, tone });
+const profiles = {
+  love: mood(15, 350, 0.18, 0.4),
+  passion: mood(24, 335, 0.22, -0.6),
+  energy: mood(38, 100, 0.23, 0.25),
+  danger: mood(28, 82, 0.24, -0.3),
+  power: mood(21, 270, 0.19, -1),
+  intensity: mood(30, 215, 0.24, -0.7),
+
+  romance: mood(354, 22, 0.13, 0.6),
+  delicacy: mood(342, 312, 0.06, 1),
+  softness: mood(350, 18, 0.075, 0.9),
+  nurture: mood(8, 65, 0.10, 0.8),
+  optimism: mood(85, 350, 0.18, 1),
+  playfulness: mood(350, 104, 0.22, 0.8),
+  fun: mood(336, 96, 0.21, 0.5),
+
+  wisdom: mood(262, 210, 0.105, -0.6),
+  dependability: mood(257, 230, 0.14, -0.2),
+  calm: mood(252, 220, 0.095, 0.8),
+  peace: mood(230, 202, 0.065, 1),
+  relaxation: mood(213, 181, 0.08, 0.6),
+  coolness: mood(240, 275, 0.15, -0.4),
+  sadness: mood(259, 286, 0.065, -1),
+
+  nature: mood(152, 118, 0.125, 0.5),
+  freshness: mood(165, 195, 0.14, 0.9),
+  health: mood(145, 205, 0.15, 0.7),
+  renewal: mood(137, 105, 0.16, 0.8),
+  prosperity: mood(159, 94, 0.17, -0.7),
+  jealousy: mood(129, 283, 0.18, -0.5),
+
+  hope: mood(97, 215, 0.13, 1),
+  joy: mood(89, 34, 0.20, 0.8),
+  happiness: mood(100, 43, 0.18, 0.9),
+  warmth: mood(62, 94, 0.15, 0.6),
+  caution: mood(88, 265, 0.19, -0.4),
+  abundance: mood(59, 118, 0.175, -0.2),
+  kindness: mood(49, 24, 0.115, 0.9),
+  warning: mood(41, 70, 0.24, 0),
+
+  royalty: mood(304, 275, 0.17, -0.7),
+  nobility: mood(291, 230, 0.13, -0.5),
+  glamour: mood(324, 355, 0.21, -0.6),
+  mystery: mood(292, 260, 0.115, -1),
+  luxury: mood(311, 276, 0.145, -1),
+
+  elegance: mood(null, 285, 0, -1),
+  sophistication: mood(null, 65, 0, -1),
+  strength: mood(null, 250, 0, -1),
+  grief: mood(null, 225, 0, -1),
+  purity: mood(null, 250, 0, 1),
+  simplicity: mood(null, 85, 0, 1),
+  tranquillity: mood(null, 185, 0, 1),
+  openness: mood(null, 220, 0, 1),
 };
 
-export const MOOD_WORDS = [...new Set(Object.values(MOOD_COLOURS).flatMap(({ words }) => words))].sort();
+export const MOOD_WORDS = Object.keys(profiles).sort();
 
-export function pickMoodColour(words, rng) {
+export function blendMoods(words) {
+  if (!words.length) return null;
   const selected = new Set(words);
-  const weighted = Object.entries(MOOD_COLOURS).flatMap(([colour, { words: associated }]) =>
-    associated.filter((word) => selected.has(word)).map(() => colour),
-  );
-  return weighted.length ? weighted[Math.floor(rng() * weighted.length)] : null;
+  const parts = MOOD_WORDS.filter((word) => selected.has(word)).map((word) => profiles[word]);
+  if (!parts.length) return null;
+
+  // Give the strongest colour the accent and the quieter ones the larger areas.
+  parts.sort((a, b) => b.chroma - a.chroma);
+  const [lead, ...others] = parts;
+  const neutrals = parts.filter((part) => part.accent === null);
+  const average = (items, key) => items.reduce((sum, part) => sum + part[key], 0) / items.length;
+  return {
+    accent: lead.accent ?? lead.base,
+    companions: others.length ? others.map((part) => part.accent ?? part.base) : [lead.base],
+    chroma: (lead.chroma + average(parts, 'chroma')) / 2,
+    tone: average(neutrals.length ? neutrals : parts, 'tone'),
+  };
 }

@@ -6,6 +6,7 @@ import {
   activePairs,
   addSwatches,
   canonicalRoleMap,
+  CORE_ROLES,
   generateFresh,
   HARMONY_SCHEMES,
   regenerate,
@@ -35,7 +36,6 @@ const EXPORTS = {
   json: { build: buildJsonExport, file: 'palette-studio.tokens.json', mime: 'application/json' },
   ase: { build: buildAseExport, file: 'palette-studio.ase', mime: 'application/octet-stream' },
 };
-const CORE_ROLE_ORDER = ['background', 'text', 'accent', 'surface', 'muted'];
 
 const state = {
   swatches: [],
@@ -881,7 +881,7 @@ function handleGenerate() {
     state.roleMap = canonicalRoleMap(state.swatches);
     renderPalette();
     saveWorkspace();
-    if (state.settings.moods.length && state.swatches.some((swatch) => swatch.locked && CORE_ROLE_ORDER.includes(swatch.role))) {
+    if (state.settings.moods.length && state.swatches.some((swatch) => swatch.locked && CORE_ROLES.includes(swatch.role))) {
       showToast('Locked core colours override mood. Unlock them to use it.');
     }
     return;
@@ -898,7 +898,7 @@ function handleGenerate() {
 function showConflictDialog(result) {
   const conflicts = Array.isArray(result.conflicts) ? result.conflicts : [];
   const rawBlockers = Array.isArray(result.blockers) ? result.blockers : [];
-  const blockers = CORE_ROLE_ORDER.filter((role) =>
+  const blockers = rolesForSize(state.swatches.length).filter((role) =>
     rawBlockers.includes(role) && state.swatches.some((swatch) => swatch.role === role && swatch.locked),
   );
 
@@ -980,6 +980,7 @@ async function resizePalette(newSize) {
     rng: Math.random,
     scheme: state.scheme,
     tint: state.settings.tint,
+    moods: state.settings.moods,
   });
   pushHistory();
   const added = result.added.map((item) => ({

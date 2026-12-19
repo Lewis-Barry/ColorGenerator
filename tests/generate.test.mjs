@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { contrastRatio, hexToOklch, hexToRgb, normalizeHex } from '../js/color.js';
-import { MOOD_COLOURS, MOOD_WORDS, pickMoodColour } from '../js/mood.js';
 import {
   activePairs,
   addSwatches,
@@ -30,15 +29,98 @@ function assertCompliant(swatches, label) {
   assert.equal(failingPairs(swatches).length, 0, `${label}: ${JSON.stringify(failingPairs(swatches))}`);
 }
 
-test('mood words weight each associated colour and do not duplicate selections', () => {
-  assert.equal(new Set(MOOD_WORDS).size, MOOD_WORDS.length);
-  assert.equal(pickMoodColour([], () => 0), null);
-  assert.equal(pickMoodColour(['unknown'], () => 0), null);
-  assert.equal(pickMoodColour(['danger'], () => 0), 'red');
-  assert.equal(pickMoodColour(['danger'], () => 0.4), 'yellow');
-  assert.equal(pickMoodColour(['danger'], () => 0.9), 'orange');
-  assert.equal(pickMoodColour(['danger', 'danger', 'caution'], () => 0.3), 'yellow');
-  assert.ok(MOOD_COLOURS.white.words.includes('tranquillity'));
+test('Calm and Nature combine a cool canvas with a green accent regardless of word order', () => {
+  for (const size of [3, 5, 8]) {
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const generate = (moods) => generateFresh({ size, moods, rng: createRng(seed) });
+      const mix = generate(['calm', 'nature']);
+      assert.deepEqual(mix, generate(['nature', 'unknown', 'calm', 'calm']));
+      assert.notDeepEqual(mix.swatches, generate(['nature']).swatches);
+      assert.notDeepEqual(mix.swatches, generate(['calm']).swatches);
+      const canvas = hexToOklch(mix.swatches[0].hex);
+      const accent = hexToOklch(mix.swatches[2].hex);
+      assert.ok(canvas.c > 0.015 && canvas.h > 230 && canvas.h < 295);
+      assert.ok(accent.c > 0.07 && accent.h > 125 && accent.h < 180);
+      assertCompliant(mix.swatches, `Calm + Nature ${size}/${seed}`);
+    }
+  }
+});
+
+test('a four-word blend carries its third and fourth colours into the surface and added support', () => {
+  const moods = ['warning', 'nature', 'calm', 'softness'];
+  const { swatches, scheme } = generateFresh({ size: 5, moods, rng: createRng(3) });
+  const { added } = addSwatches({ existing: swatches, newSize: 6, scheme, moods, rng: createRng(4) });
+  const palette = [...swatches, ...added];
+  const hue = (role) => hexToOklch(palette.find((swatch) => swatch.role === role).hex).h;
+  assert.ok(hue('accent') > 20 && hue('accent') < 60);
+  assert.ok(hue('background') > 130 && hue('background') < 180);
+  assert.ok(hue('surface') > 200 && hue('surface') < 270);
+  assert.ok(hue('support-1') > 320 && hue('support-1') < 360);
+  assertCompliant(palette, 'four-word blend');
+});
+
+test('soft and energetic words in the same family use different colour strengths', () => {
+  for (const polarity of ['light', 'dark']) {
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const accent = (word) => hexToOklch(generateFresh({ size: 5, polarity, rng: createRng(seed), moods: [word] }).swatches[2].hex);
+      assert.ok(accent('softness').c < accent('playfulness').c * 0.65);
+      assert.ok(accent('kindness').c < accent('warning').c);
+    }
+  }
+});
+
+test('a neutral mood sets the canvas without removing the colour of another mood', () => {
+  for (const scheme of SCHEMES) {
+    const generate = (polarity) => generateFresh({
+      size: 8, scheme, polarity, tint: 'neutral', moods: ['royalty', 'elegance'], rng: createRng(5),
+    });
+    for (const polarity of [null, 'light']) {
+      const result = generate(polarity);
+      assert.equal(result.polarity, polarity ?? 'dark');
+      assert.equal(result.scheme, scheme);
+      const accent = hexToOklch(result.swatches[2].hex);
+      assert.ok(accent.h > 275 && accent.h < 330 && accent.c > 0.08);
+      for (const i of [0, 1, 3, 4]) assert.ok(hexToOklch(result.swatches[i].hex).c < 0.03);
+      assertCompliant(result.swatches, `Royalty + Elegance ${scheme}`);
+    }
+  }
+});
+
+test('expanding a neutral mood keeps added colours near-grey', () => {
+  for (const word of ['grief', 'purity']) {
+    for (const size of [3, 5]) {
+      const moods = [word];
+      const { swatches, scheme } = generateFresh({ size, moods, rng: createRng(1) });
+      const { added } = addSwatches({ existing: swatches, newSize: 8, moods, scheme, rng: createRng(42) });
+      assert.ok(added.every((swatch) => hexToOklch(swatch.hex).c < 0.03));
+      assertCompliant([...swatches, ...added], `${word} ${size} to 8`);
+    }
+  }
+});
+
+test('locked supports constrain the mood canvas or report an actionable conflict', () => {
+  const swatches = withIds(generateFresh({ size: 6, rng: createRng(1) }).swatches);
+  swatches[5] = { ...swatches[5], hex: '#08A2AA', locked: true };
+  const generate = (polarity) => regenerate({ swatches, moods: ['purity'], polarity, rng: createRng(1) });
+  const result = generate(null);
+  assert.equal(result.ok, true);
+  assert.equal(result.swatches[5].hex, '#08A2AA');
+  assertCompliant(result.swatches, 'locked support');
+  const light = generate('light');
+  assert.equal(light.polarity, 'light');
+  assertCompliant(light.swatches, 'locked support on a light canvas');
+
+  swatches[0] = { ...swatches[0], hex: '#DED8DB', locked: true };
+  const fixed = generate(null);
+  assert.equal(fixed.ok, false);
+  assert.deepEqual(fixed.blockers, ['background', 'support-1']);
+  assert.equal(fixed.conflicts[0].required, 3);
+
+  swatches[0].locked = false;
+  swatches[5].hex = '#FFFF00';
+  const conflict = generate('light');
+  assert.equal(conflict.ok, false);
+  assert.deepEqual(conflict.blockers, ['support-1']);
 });
 
 test('mood generation steers accents while respecting contrast, canvas and locks', () => {

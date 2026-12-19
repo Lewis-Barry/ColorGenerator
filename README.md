@@ -50,7 +50,9 @@ Lock a swatch to keep its colour while the others regenerate. Type a brand colou
 
 A locked colour that cannot meet its ratio opens a conflict dialog. Yellow as the accent on a light canvas is one example.
 
-**Mood** lets you select words that weight the accent colour family for new palettes, favouring vivid colours that pass contrast checks. Words shared by several families contribute to each, and multiple matches increase a family's weight. Clear the selection to return to unrestricted generation. Locking any core colour overrides mood; explicit canvas settings and contrast requirements still apply. Mood preferences stay in the local workspace, not share links or saved palettes.
+**Mood** blends selected words across the palette. Try two or three: the boldest colour leads the accent, while other words guide the canvas, surface and support colours. All selected words influence colour intensity. For example, Calm + Nature pairs cool blues with a green accent. Neutral moods work alone in near-grey or set the canvas preference in a mix: Elegance + Royalty gives a dark canvas with a purple accent. Generate again for a variation, or clear the selection for unrestricted generation.
+
+Explicit colour mode, canvas and neutral settings take priority. Locking any core colour overrides mood on regeneration. Locked support colours must still meet the background contrast requirement. Mood preferences stay in the local workspace, not share links or saved palettes.
 
 **Adjust** previews palette-wide hue, saturation, brightness and temperature changes. Locked swatches stay unchanged, and each slider stops before an active contrast pairing fails. The starting palette must pass the active checks. Apply keeps the adjustment as one undoable change; Cancel restores the original.
 
@@ -117,7 +119,7 @@ The tests use Node's built-in test runner and were last run on Node 26.
 | `js/app.js` | Interface, storage, undo and share links |
 | `js/adjust.js` | Contrast-constrained palette adjustments |
 | `js/generate.js` | Harmony rules and the contrast-constrained generator |
-| `js/mood.js` | Mood words and colour-family weights |
+| `js/mood.js` | Mood profiles and blending |
 | `js/color.js` | Colour conversion and WCAG contrast |
 | `js/derive.js` | Derived colours |
 | `js/export.js` | CSS, Tailwind, JSON and ASE exports |

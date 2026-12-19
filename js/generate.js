@@ -1,7 +1,7 @@
 // Harmony rules, UI role recipes and the AA-constrained palette generator.
 
 import { AA_LARGE, AA_TEXT, AA_UI, contrastRatio, hexToOklch, oklchToHex, passesContrast } from './color.js';
-import { MOOD_COLOURS, pickMoodColour } from './mood.js';
+import { blendMoods } from './mood.js';
 
 export const ROLE_LABELS = {
   background: 'Background',
@@ -160,7 +160,30 @@ function polarityFor(hex) {
   return hexToOklch(hex).l >= 0.6 ? 'light' : 'dark';
 }
 
-function hueAnchors(fixed, schemeKey, rng, moodHue = null) {
+function moodAnchors(mood, preferredScheme, accentHue) {
+  const gap = (a, b) => Math.abs(wrapHue(a - b + 180) - 180);
+  const [base, ...others] = mood.companions;
+  let best;
+  // Fit the harmony to the requested colours, not the other way round.
+  for (const schemeKey of preferredScheme ? [preferredScheme] : SCHEME_KEYS) {
+    const scheme = HARMONY_SCHEMES[schemeKey];
+    for (const offset of scheme.accentOffsets) {
+      const baseHue = wrapHue(accentHue - offset);
+      const hues = scheme.offsets.map((step) => wrapHue(baseHue + step));
+      const nearest = (target) => hues.reduce((a, b) => (gap(a, target) <= gap(b, target) ? a : b));
+      const matched = others.map(nearest);
+      const error = gap(baseHue, base) + others.reduce((sum, hue, i) => sum + gap(matched[i], hue), 0);
+      if (!best || error < best.error) {
+        const [surfaceHue = accentHue, ...supports] = matched;
+        const supportHues = [...supports, baseHue, surfaceHue, accentHue];
+        best = { error, schemeKey, baseHue, accentHue, surfaceHue, supportHues };
+      }
+    }
+  }
+  return best;
+}
+
+function hueAnchors(fixed, schemeKey, rng) {
   const scheme = HARMONY_SCHEMES[schemeKey];
   const accentOffset = pick(scheme.accentOffsets, rng);
   // Surface takes a scheme hue the accent leaves free; schemes with one accent hue share it.
@@ -188,9 +211,7 @@ function hueAnchors(fixed, schemeKey, rng, moodHue = null) {
     weightTotal += weight;
   }
 
-  const baseHue = weightTotal > 0
-    ? wrapHue((Math.atan2(y, x) * 180) / Math.PI)
-    : moodHue === null ? rand(rng, 0, 360) : wrapHue(moodHue - accentOffset + rand(rng, -10, 10));
+  const baseHue = weightTotal > 0 ? wrapHue((Math.atan2(y, x) * 180) / Math.PI) : rand(rng, 0, 360);
   return { baseHue, accentHue: wrapHue(baseHue + accentOffset), surfaceHue: wrapHue(baseHue + surfaceOffset) };
 }
 
@@ -212,21 +233,27 @@ function fixedConflictsFor(fixed, pairs) {
   return conflicts;
 }
 
-function blockersFromConflicts(conflicts, coreRoles) {
+function blockersFromConflicts(conflicts, lockedRoles) {
   const involved = new Set();
   for (const conflict of conflicts) {
     involved.add(conflict.fgRole);
     involved.add(conflict.bgRole);
   }
-  return coreRoles.filter((role) => involved.has(role));
+  return lockedRoles.filter((role) => involved.has(role));
 }
 
-function templateColor(role, mode, baseHue, rng, avoidHex = null, neutral = false) {
+function templateColor(role, mode, baseHue, rng, avoidHex = null, neutral = false, mood = null) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const hue = wrapHue(baseHue + rand(rng, -4, 4));
     let l;
     let c;
-    if (role === 'background') {
+    if (mood) {
+      const light = mode === 'light';
+      const background = role === 'background';
+      if (light) l = background ? rand(rng, 0.89, 0.95) : rand(rng, 0.96, 0.99);
+      else l = background ? rand(rng, 0.16, 0.24) : rand(rng, 0.25, 0.325);
+      c = mood.chroma * (background ? rand(rng, 0.2, 0.43) : rand(rng, 0.1, 0.28));
+    } else if (role === 'background') {
       if (mode === 'light') {
         l = rand(rng, 0.86, 0.975);
         c = rand(rng, 0.006, 0.12);
@@ -262,18 +289,16 @@ function companionLayer(baseHex, kind, rng) {
   return oklchToHex({ l, c, h });
 }
 
-function sampleCandidates(role, bands, bgHex, surfaceHex, hue, rng, count, neutral = false, neutralAccent = false) {
+function sampleCandidates(role, bands, bgHex, surfaceHex, hue, rng, count, neutral, mood) {
   const candidates = [];
   const seen = new Set();
   const required = role === 'accent' ? AA_UI : AA_TEXT;
-  const chroma =
-    role === 'accent' && !neutralAccent
-      ? [0.1, 0.24]
-      : neutral
-        ? [0.002, 0.016]
-        : role === 'text'
-          ? [0.003, 0.14]
-          : [0.008, 0.12];
+  const colourAccent = role === 'accent' && mood?.chroma !== 0;
+  let chroma;
+  if (colourAccent) chroma = mood ? [mood.chroma * 0.8, mood.chroma * 1.08] : [0.1, 0.24];
+  else if (neutral) chroma = [0.002, 0.016];
+  else if (mood) chroma = [0.015, mood.chroma * 0.42];
+  else chroma = role === 'text' ? [0.003, 0.14] : [0.008, 0.12];
 
   for (let index = 0; index < count; index += 1) {
     const band = bands[Math.floor(rng() * bands.length)];
@@ -284,7 +309,7 @@ function sampleCandidates(role, bands, bgHex, surfaceHex, hue, rng, count, neutr
     if (seen.has(hex)) continue;
     if (!passesContrast(hex, bgHex, required) || !passesContrast(hex, surfaceHex, required)) continue;
     const actual = hexToOklch(hex);
-    if (role === 'accent' && !neutralAccent && actual.c < 0.035) continue;
+    if (colourAccent && actual.c < 0.035) continue;
     seen.add(hex);
     candidates.push({ hex, l: actual.l, c: actual.c });
   }
@@ -308,28 +333,28 @@ function preferredPick(primary, fallback, filter, rng) {
   return null;
 }
 
-function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accentHue, rng, neutral, neutralAccent, vividAccent }) {
+function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accentHue, rng, neutral, mood }) {
   const textHue = wrapHue(baseHue + rand(rng, -6, 6));
   const mutedHue = wrapHue(textHue + rand(rng, -8, 8));
   const accentHueJittered = wrapHue(accentHue + rand(rng, -5, 5));
 
-  const textPool = fixed.text
-    ? null
-    : sampleCandidates('text', [[0.1, 0.42], [0.8, 0.985]], bgHex, surfaceHex, textHue, rng, 70, neutral);
+  const sample = (role, bands, hue, count) => sampleCandidates(role, bands, bgHex, surfaceHex, hue, rng, count, neutral, mood);
+  const textBands = mood ? [[0.16, 0.32], [0.91, 0.985]] : [[0.1, 0.42], [0.8, 0.985]];
+  const textPool = fixed.text ? null : sample('text', textBands, textHue, 70);
   if (!fixed.text && textPool.length === 0) return null;
 
   let mutedPrimary = null;
   let mutedFallback = null;
   if (hasMuted && !fixed.muted) {
-    mutedPrimary = sampleCandidates('muted', [[0.38, 0.55], [0.66, 0.86]], bgHex, surfaceHex, mutedHue, rng, 46, neutral);
-    mutedFallback = sampleCandidates('muted', [[0.2, 0.38], [0.86, 0.92]], bgHex, surfaceHex, mutedHue, rng, 46, neutral);
+    mutedPrimary = sample('muted', [[0.38, 0.55], [0.66, 0.86]], mutedHue, 46);
+    mutedFallback = sample('muted', [[0.2, 0.38], [0.86, 0.92]], mutedHue, 46);
   }
 
   let accentPrimary = null;
   let accentFallback = null;
   if (!fixed.accent) {
-    accentPrimary = sampleCandidates('accent', [[0.45, 0.62], [0.62, 0.8]], bgHex, surfaceHex, accentHueJittered, rng, 60, neutral, neutralAccent);
-    accentFallback = sampleCandidates('accent', [[0.25, 0.45], [0.8, 0.93]], bgHex, surfaceHex, accentHueJittered, rng, 64, neutral, neutralAccent);
+    accentPrimary = sample('accent', [[0.45, 0.62], [0.62, 0.8]], accentHueJittered, 60);
+    accentFallback = sample('accent', [[0.25, 0.45], [0.8, 0.93]], accentHueJittered, 64);
   }
 
   let textHex;
@@ -381,8 +406,8 @@ function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accent
     const standsOut = accentPrimary.filter((item) => distinct(item) && passesContrast(item.hex, textHex, AA_UI));
     const primary = accentPrimary.filter(distinct);
     const candidates = standsOut.length ? standsOut : primary.length ? primary : accentFallback.filter(distinct);
-    const maxChroma = vividAccent && candidates.length ? Math.max(...candidates.map((item) => item.c)) : 0;
-    const preferred = vividAccent ? candidates.filter((item) => item.c >= maxChroma * 0.95) : candidates;
+    const maxChroma = mood?.chroma && candidates.length ? Math.max(...candidates.map((item) => item.c)) : 0;
+    const preferred = maxChroma ? candidates.filter((item) => item.c >= maxChroma * 0.95) : candidates;
     const chosen = preferred.length ? pick(preferred, rng) : null;
     if (!chosen) return null;
     accentHex = chosen.hex;
@@ -391,14 +416,20 @@ function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accent
   return { text: textHex, muted: mutedHex, accent: accentHex };
 }
 
-function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity = null, neutral = false, moods = [] }) {
+function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity = null, neutral = false, mood = null }) {
   const { hasSurface, hasMuted, coreRoles, pairs } = constraintsForSize(size);
-  const schemeKey =
-    preferredScheme && HARMONY_SCHEMES[preferredScheme] ? preferredScheme : pick(SCHEME_KEYS, rng);
-  const mood = Object.keys(fixed).length ? null : pickMoodColour(moods, rng);
-  const neutralMood = mood === 'black' || mood === 'white';
-  neutral ||= neutralMood;
-  const { baseHue, accentHue, surfaceHue } = hueAnchors(fixed, schemeKey, rng, mood ? MOOD_COLOURS[mood].hue : null);
+  const lockedRoles = Object.keys(fixed);
+  const lockedSupports = lockedRoles.filter(isSupportRole);
+  for (const role of lockedSupports) {
+    pairs.push({ fg: role, bg: 'background', label: `${ROLE_LABELS[role]} on background`, required: AA_UI });
+  }
+  const scheme = Object.hasOwn(HARMONY_SCHEMES, preferredScheme) ? preferredScheme : null;
+  const anchors = mood
+    ? moodAnchors(mood, scheme, fixed.accent ? hexToOklch(fixed.accent).h : wrapHue(mood.accent + rand(rng, -8, 8)))
+    : null;
+  const schemeKey = anchors?.schemeKey ?? scheme ?? pick(SCHEME_KEYS, rng);
+  neutral ||= mood?.chroma === 0;
+  const { baseHue, accentHue, surfaceHue } = anchors ?? hueAnchors(fixed, schemeKey, rng);
   const requestedPolarity =
     preferredPolarity === 'light' || preferredPolarity === 'dark' ? preferredPolarity : null;
 
@@ -408,7 +439,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       ok: false,
       reason: 'conflict',
       conflicts: fixedConflicts,
-      blockers: blockersFromConflicts(fixedConflicts, coreRoles),
+      blockers: blockersFromConflicts(fixedConflicts, lockedRoles),
       scheme: schemeKey,
     };
   }
@@ -432,7 +463,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       muted: hasMuted ? fixed.muted : fixed.text,
       accent: fixed.accent,
     };
-    return { ok: true, hexes, scheme: schemeKey, polarity: polarityFor(hexes.background), baseHue, accentHue };
+    return { ok: true, hexes, scheme: schemeKey, polarity: polarityFor(hexes.background), baseHue };
   }
 
   let preferred;
@@ -441,7 +472,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
     preferred = requestedPolarity;
     strictPolarity = true;
   } else {
-    preferred = neutralMood ? (mood === 'black' ? 'dark' : 'light') : rng() < 0.5 ? 'light' : 'dark';
+    preferred = rng() < (1 + (mood?.tone ?? 0)) / 2 ? 'light' : 'dark';
     const backgroundsFree = !fixed.background && (!hasSurface || !fixed.surface);
     const backgroundsFixed = Boolean(fixed.background) && (!hasSurface || Boolean(fixed.surface));
     if (backgroundsFree && fixed.accent) {
@@ -460,6 +491,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
   const oppositeMode = preferred === 'light' ? 'dark' : 'light';
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const mode = strictPolarity || attempt < half ? preferred : oppositeMode;
     let bgHex;
     let surfaceHex;
     let generatedBg = false;
@@ -469,8 +501,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       if (fixed.background) {
         bgHex = fixed.background;
       } else {
-        const mode = strictPolarity ? preferred : attempt < half ? preferred : oppositeMode;
-        bgHex = templateColor('background', mode, baseHue, rng, null, neutral);
+        bgHex = templateColor('background', mode, baseHue, rng, null, neutral, mood);
         generatedBg = true;
       }
       surfaceHex = bgHex;
@@ -478,15 +509,16 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       bgHex = fixed.background;
       surfaceHex = fixed.surface;
     } else if (!fixed.background && !fixed.surface) {
-      const mode = strictPolarity ? preferred : attempt < half ? preferred : oppositeMode;
-      bgHex = templateColor('background', mode, baseHue, rng, null, neutral);
-      surfaceHex = templateColor('surface', mode, surfaceHue, rng, bgHex, neutral);
+      bgHex = templateColor('background', mode, baseHue, rng, null, neutral, mood);
+      surfaceHex = templateColor('surface', mode, surfaceHue, rng, bgHex, neutral, mood);
       generatedBg = true;
       generatedSurface = true;
     } else if (fixed.background) {
       bgHex = fixed.background;
       const slot = attempt % 4;
-      if (strictPolarity) {
+      if (mood && attempt < half) {
+        surfaceHex = templateColor('surface', polarityFor(bgHex), surfaceHue, rng, bgHex, neutral, mood);
+      } else if (strictPolarity) {
         surfaceHex =
           slot === 1
             ? templateColor('surface', preferred, surfaceHue, rng, bgHex, neutral)
@@ -508,6 +540,11 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       generatedBg = true;
     }
 
+    // A locked support can require a brighter white or deeper black than the tint range allows.
+    if (generatedBg && lockedSupports.length && attempt % half === half - 1) {
+      bgHex = mode === 'light' ? '#FFFFFF' : '#000000';
+      if (generatedSurface) surfaceHex = companionLayer(bgHex, mode === 'light' ? 'background' : 'surface', rng);
+    }
     if (!bgHex || !surfaceHex) continue;
     if (
       hasSurface &&
@@ -517,17 +554,8 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       continue;
     }
 
-    let fixedForegroundFails = false;
-    for (const role of ['text', 'muted', 'accent']) {
-      if (role === 'muted' && !hasMuted) continue;
-      if (!fixed[role]) continue;
-      const required = role === 'accent' ? AA_UI : AA_TEXT;
-      if (!passesContrast(fixed[role], bgHex, required) || !passesContrast(fixed[role], surfaceHex, required)) {
-        fixedForegroundFails = true;
-        break;
-      }
-    }
-    if (fixedForegroundFails) continue;
+    const layers = { background: bgHex, surface: surfaceHex };
+    if (pairs.some(({ fg, bg, required }) => fixed[fg] && !passesContrast(fixed[fg], layers[bg], required))) continue;
 
     const selection = selectForegrounds({
       hasMuted,
@@ -538,29 +566,21 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       accentHue,
       rng,
       neutral,
-      neutralAccent: neutralMood,
-      vividAccent: Boolean(mood) && !neutralMood,
+      mood,
     });
     if (!selection) continue;
 
-    const hexes = {
-      background: bgHex,
-      surface: surfaceHex,
-      text: selection.text,
-      muted: hasMuted ? selection.muted : selection.text,
-      accent: selection.accent,
-    };
+    const hexes = { ...layers, ...selection };
+    if (!pairs.every(({ fg, bg, required }) => passesContrast(hexes[fg] ?? fixed[fg], hexes[bg], required))) continue;
 
-    if (!pairs.every((pair) => contrastRatio(hexes[pair.fg], hexes[pair.bg]) >= pair.required - 1e-9)) continue;
-
-    return { ok: true, hexes, scheme: schemeKey, polarity: polarityFor(bgHex), baseHue, accentHue, neutralMood };
+    return { ok: true, hexes, scheme: schemeKey, polarity: polarityFor(bgHex), baseHue, supportHues: anchors?.supportHues };
   }
 
   return {
     ok: false,
     reason: 'conflict',
     conflicts: [],
-    blockers: coreRoles.filter((role) => fixed[role]),
+    blockers: lockedRoles,
     scheme: schemeKey,
   };
 }
@@ -577,10 +597,12 @@ function oklchDistance(hexA, hexB) {
   );
 }
 
-function generateSupportSwatches({ count, fixedSupports, schemeKey, baseHue, rng, coreHexes, bgHex, surfaceHex, neutralMood = false }) {
+function generateSupportSwatches({ count, fixedSupports, schemeKey, baseHue, rng, coreHexes, mood, supportHues }) {
   const scheme = HARMONY_SCHEMES[schemeKey];
+  const { background: bgHex, surface: surfaceHex } = coreHexes;
+  const neutralMood = mood?.chroma === 0;
   const visible = (hex) => passesContrast(hex, bgHex, AA_UI) && passesContrast(hex, surfaceHex, AA_UI);
-  const used = new Set(coreHexes);
+  const used = new Set(Object.values(coreHexes));
   for (const hex of Object.values(fixedSupports)) used.add(hex);
 
   const supports = [];
@@ -592,30 +614,35 @@ function generateSupportSwatches({ count, fixedSupports, schemeKey, baseHue, rng
     }
 
     let chosen = null;
-    for (let attempt = 0; attempt < 120 && !chosen; attempt += 1) {
-      const hue = wrapHue(baseHue + pick(scheme.offsets, rng) + rand(rng, -5, 5));
-      const hex = oklchToHex({ l: rand(rng, 0.28, 0.8), c: neutralMood ? 0 : rand(rng, 0.06, 0.2), h: hue });
-      if (used.has(hex) || (!neutralMood && hexToOklch(hex).c < 0.03) || !visible(hex)) continue;
-      let tooClose = false;
-      for (const other of used) {
-        if (oklchDistance(hex, other) < 0.07) {
-          tooClose = true;
-          break;
-        }
+    let bestDistance = 0;
+    for (let attempt = 0; attempt < 240; attempt += 1) {
+      const relaxed = attempt >= 120;
+      const hue = supportHues?.[index - 1] ?? baseHue + pick(scheme.offsets, rng);
+      const h = wrapHue(hue + rand(rng, -5, 5));
+      const l = relaxed ? rand(rng, 0.2, 0.92) : rand(rng, 0.28, 0.8);
+      const c = mood
+        ? mood.chroma * rand(rng, 0.55, 0.95)
+        : relaxed ? rand(rng, 0.05, 0.16) : rand(rng, 0.06, 0.2);
+      const hex = oklchToHex({ l, c, h });
+      if (used.has(hex) || !visible(hex)) continue;
+      if (!neutralMood && hexToOklch(hex).c < (relaxed ? 0.02 : 0.03)) continue;
+      const distance = Math.min(...Array.from(used, (other) => oklchDistance(hex, other)));
+      if (distance >= 0.07 || (relaxed && !mood)) {
+        chosen = hex;
+        break;
       }
-      if (!tooClose) chosen = hex;
-    }
-
-    for (let attempt = 0; attempt < 120 && !chosen; attempt += 1) {
-      const hue = wrapHue(baseHue + pick(scheme.offsets, rng) + rand(rng, -5, 5));
-      const hex = oklchToHex({ l: rand(rng, 0.2, 0.92), c: neutralMood ? 0 : rand(rng, 0.05, 0.16), h: hue });
-      if (!used.has(hex) && (neutralMood || hexToOklch(hex).c >= 0.02) && visible(hex)) chosen = hex;
+      // A near-grey palette may not have room for three fully separated supports.
+      if (mood && distance > bestDistance) {
+        bestDistance = distance;
+        chosen = hex;
+      }
     }
 
     for (let attempt = 0; attempt < 30 && !chosen; attempt += 1) {
       const hue = wrapHue(baseHue + scheme.offsets[index % scheme.offsets.length]);
-      const hex = oklchToHex({ l: clamp(0.45 + index * 0.08 + attempt * 0.01, 0.3, 0.85), c: neutralMood ? 0 : 0.09, h: hue });
-      if (!used.has(hex)) chosen = hex;
+      const l = polarityFor(bgHex) === 'light' ? 0.3 - attempt * 0.01 : 0.71 + attempt * 0.01;
+      const hex = oklchToHex({ l, c: neutralMood ? 0 : 0.09, h: hue });
+      if (!used.has(hex) && passesContrast(hex, bgHex, AA_UI)) chosen = hex;
     }
 
     supports.push({ role, hex: chosen });
@@ -624,51 +651,11 @@ function generateSupportSwatches({ count, fixedSupports, schemeKey, baseHue, rng
   return supports;
 }
 
-function coreSwatchHexes(size, hexes) {
-  const coreRoles = constraintsForSize(size).coreRoles;
-  return new Map(coreRoles.map((role) => [role, hexes[role]]));
-}
-
-function assembleSwatches(size, coreHexesByRole, supports) {
-  const supportByRole = new Map(supports.map((item) => [item.role, item.hex]));
-  return rolesForSize(size).map((role) => ({
-    role,
-    hex: isSupportRole(role) ? supportByRole.get(role) : coreHexesByRole.get(role),
-    locked: false,
-  }));
-}
-
-export function generateFresh({ size, rng = Math.random, scheme = null, polarity = null, tint = null, moods = [] }) {
-  const result = solveCore({
-    size,
-    fixed: {},
-    rng,
-    preferredScheme: scheme,
-    preferredPolarity: polarity,
-    neutral: tint === 'neutral',
-    moods,
-  });
+export function generateFresh({ size, rng, scheme, polarity, tint, moods }) {
+  const swatches = rolesForSize(size).map((role) => ({ role, locked: false }));
+  const result = regenerate({ swatches, rng, scheme, polarity, tint, moods });
   if (!result.ok) throw new Error('A fresh palette could not be generated.');
-
-  const supportCount = Math.max(0, size - 5);
-  const supports = generateSupportSwatches({
-    count: supportCount,
-    fixedSupports: {},
-    schemeKey: result.scheme,
-    baseHue: result.baseHue,
-    rng,
-    coreHexes: [...coreSwatchHexes(size, result.hexes).values()],
-    bgHex: result.hexes.background,
-    surfaceHex: result.hexes.surface,
-    neutralMood: result.neutralMood,
-  });
-
-  return {
-    ok: true,
-    swatches: assembleSwatches(size, coreSwatchHexes(size, result.hexes), supports),
-    scheme: result.scheme,
-    polarity: result.polarity,
-  };
+  return result;
 }
 
 export function regenerate({
@@ -691,12 +678,11 @@ export function regenerate({
   }
 
   const fixed = {};
-  const fixedSupports = {};
   for (const swatch of swatches) {
-    if (isCoreRole(swatch.role) && swatch.locked) fixed[swatch.role] = swatch.hex;
-    if (isSupportRole(swatch.role) && swatch.locked) fixedSupports[swatch.role] = swatch.hex;
+    if (swatch.locked) fixed[swatch.role] = swatch.hex;
   }
 
+  const mood = Object.keys(fixed).some(isCoreRole) ? null : blendMoods(moods);
   const result = solveCore({
     size,
     fixed,
@@ -704,21 +690,19 @@ export function regenerate({
     preferredScheme: scheme,
     preferredPolarity: polarity,
     neutral: tint === 'neutral',
-    moods,
+    mood,
   });
   if (!result.ok) return result;
 
-  const coreHexes = coreSwatchHexes(size, result.hexes);
   const supports = generateSupportSwatches({
     count: Math.max(0, size - 5),
-    fixedSupports,
+    fixedSupports: fixed,
     schemeKey: result.scheme,
     baseHue: result.baseHue,
     rng,
-    coreHexes: [...coreHexes.values()],
-    bgHex: result.hexes.background,
-    surfaceHex: result.hexes.surface,
-    neutralMood: result.neutralMood,
+    coreHexes: result.hexes,
+    mood,
+    supportHues: result.supportHues,
   });
   const supportByRole = new Map(supports.map((item) => [item.role, item.hex]));
 
@@ -726,7 +710,7 @@ export function regenerate({
     ok: true,
     swatches: swatches.map((swatch) => ({
       ...swatch,
-      hex: isSupportRole(swatch.role) ? supportByRole.get(swatch.role) : coreHexes.get(swatch.role),
+      hex: isSupportRole(swatch.role) ? supportByRole.get(swatch.role) : result.hexes[swatch.role],
     })),
     scheme: result.scheme,
     polarity: result.polarity,
@@ -749,11 +733,13 @@ function fallbackSurface(baseHex, rng) {
   return oklchToHex({ l: 0.985, c: 0.01, h: hexToOklch(baseHex).h });
 }
 
-export function addSwatches({ existing, newSize, rng = Math.random, scheme = null, tint = null }) {
+export function addSwatches({ existing, newSize, rng = Math.random, scheme = null, tint = null, moods = [] }) {
   const targetRoles = rolesForSize(newSize);
   const existingRoles = new Set(existing.map((swatch) => swatch.role));
   const missing = targetRoles.filter((role) => !existingRoles.has(role));
   const hasMissingCore = missing.some(isCoreRole);
+  const mood = blendMoods(moods);
+  const neutral = tint === 'neutral' || mood?.chroma === 0;
 
   const fixedCore = {};
   const existingSupports = {};
@@ -763,68 +749,29 @@ export function addSwatches({ existing, newSize, rng = Math.random, scheme = nul
   }
 
   const schemeKey = scheme && HARMONY_SCHEMES[scheme] ? scheme : pick(SCHEME_KEYS, rng);
-  let usedScheme = schemeKey;
-  let baseHue;
-  let polarity;
-  let coreHexes = null;
-
-  if (hasMissingCore) {
-    const result = solveCore({
-      size: newSize,
-      fixed: fixedCore,
-      rng,
-      preferredScheme: schemeKey,
-      preferredPolarity: null,
-      neutral: tint === 'neutral',
-    });
-
-    if (result.ok) {
-      usedScheme = result.scheme;
-      baseHue = result.baseHue;
-      polarity = result.polarity;
-      coreHexes = {
-        background: result.hexes.background,
-        surface: result.hexes.surface,
-        text: result.hexes.text,
-        muted: result.hexes.muted,
-        accent: result.hexes.accent,
-      };
-    } else {
-      const anchors = hueAnchors(fixedCore, schemeKey, rng);
-      baseHue = anchors.baseHue;
-      coreHexes = { ...fixedCore };
-      if (!coreHexes.surface) {
-        coreHexes.surface = missing.includes('surface')
-          ? fallbackSurface(coreHexes.background, rng)
-          : coreHexes.background;
-      }
-      if (!coreHexes.muted) {
-        coreHexes.muted = missing.includes('muted')
-          ? fallbackMuted(coreHexes.text, coreHexes.background)
-          : coreHexes.text;
-      }
-      polarity = polarityFor(coreHexes.background);
-    }
-  } else {
-    const anchors = hueAnchors(fixedCore, schemeKey, rng);
-    baseHue = anchors.baseHue;
-    coreHexes = { ...fixedCore };
-    if (!coreHexes.muted) coreHexes.muted = coreHexes.text;
-    if (!coreHexes.surface) coreHexes.surface = coreHexes.background;
-    polarity = polarityFor(coreHexes.background);
+  const result = hasMissingCore
+    ? solveCore({ size: newSize, fixed: fixedCore, rng, preferredScheme: schemeKey, neutral, mood })
+    : null;
+  const coreHexes = result?.ok ? result.hexes : fixedCore;
+  let anchors = result;
+  if (!result?.ok) {
+    anchors = mood
+      ? moodAnchors(mood, schemeKey, hexToOklch(fixedCore.accent).h)
+      : hueAnchors(fixedCore, schemeKey, rng);
+    // Even an edited palette that already fails contrast can be extended.
+    if (missing.includes('surface')) coreHexes.surface = fallbackSurface(coreHexes.background, rng);
+    if (missing.includes('muted')) coreHexes.muted = fallbackMuted(coreHexes.text, coreHexes.background);
   }
 
-  const supportCount = Math.max(0, newSize - 5);
-  const coreValues = ['background', 'text', 'accent', 'surface', 'muted'].map((role) => coreHexes[role]);
   const supports = generateSupportSwatches({
-    count: supportCount,
+    count: Math.max(0, newSize - 5),
     fixedSupports: existingSupports,
-    schemeKey: usedScheme,
-    baseHue,
+    schemeKey,
+    baseHue: anchors.baseHue,
     rng,
-    coreHexes: coreValues,
-    bgHex: coreHexes.background,
-    surfaceHex: coreHexes.surface,
+    coreHexes,
+    mood,
+    supportHues: anchors.supportHues,
   });
   const supportByRole = new Map(supports.map((item) => [item.role, item.hex]));
 
@@ -833,5 +780,5 @@ export function addSwatches({ existing, newSize, rng = Math.random, scheme = nul
     hex: isSupportRole(role) ? supportByRole.get(role) : coreHexes[role],
   }));
 
-  return { added, scheme: usedScheme, polarity };
+  return { added, scheme: schemeKey, polarity: polarityFor(coreHexes.background) };
 }

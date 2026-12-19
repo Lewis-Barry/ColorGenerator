@@ -50,6 +50,10 @@ Lock a swatch to keep its colour while the others regenerate. Type a brand colou
 
 A locked colour that cannot meet its ratio opens a conflict dialog. Yellow as the accent on a light canvas is one example.
 
+**Mood** lets you select words that weight the colour families used for new palettes. Words shared by several families contribute to each, and multiple matches increase a family's weight. Clear the selection to return to unrestricted generation. Locked core colours take priority over mood, as do explicit canvas settings; contrast requirements still apply. Mood preferences stay in the local workspace, not share links or saved palettes.
+
+**Adjust** previews palette-wide hue, saturation, brightness and temperature changes. Locked swatches stay unchanged, and each slider stops before an active contrast pairing fails. The starting palette must pass the active checks. Apply keeps the adjustment as one undoable change; Cancel restores the original.
+
 ## Export formats
 
 | Format | File |
@@ -61,7 +65,7 @@ A locked colour that cannot meet its ratio opens a conflict dialog. Yellow as th
 
 The CSS and Tailwind exports start with a comment that lists any failing pairings.
 
-**Copy all** in the toolbar copies the palette colours, one per line, as HEX, RGB, HSL or OKLCH.
+The toolbar's **Copy** menu selects HEX, RGB, HSL or OKLCH for swatch copies and **Copy all**, which copies the palette colours one per line.
 
 ## Derived colours
 
@@ -111,7 +115,9 @@ The tests use Node's built-in test runner and were last run on Node 26.
 |---|---|
 | `index.html`, `styles.css`, `favicon.svg` | Page, styling and browser tab icon |
 | `js/app.js` | Interface, storage, undo and share links |
+| `js/adjust.js` | Contrast-constrained palette adjustments |
 | `js/generate.js` | Harmony rules and the contrast-constrained generator |
+| `js/mood.js` | Mood words and colour-family weights |
 | `js/color.js` | Colour conversion and WCAG contrast |
 | `js/derive.js` | Derived colours |
 | `js/export.js` | CSS, Tailwind, JSON and ASE exports |

@@ -1,5 +1,7 @@
 import { bestOverlayColor, COLOR_FORMATS, formatColor, normalizeHex } from './color.js';
+import { limitAdjustment } from './adjust.js';
 import { deriveTokens } from './derive.js';
+import { MOOD_WORDS } from './mood.js';
 import {
   activePairs,
   addSwatches,
@@ -25,7 +27,7 @@ const WORKSPACE_KEY = 'palette-studio.workspace.v1';
 const SAVED_KEY = 'palette-studio.saved.v1';
 const PALETTE_SIZES = [3, 4, 5, 6, 7, 8];
 const DEFAULT_SIZE = 5;
-const DEFAULT_SETTINGS = { scheme: null, polarity: null, tint: 'tinted', format: 'hex' };
+const DEFAULT_SETTINGS = { scheme: null, polarity: null, tint: 'tinted', format: 'hex', moods: [] };
 const UNDO_LIMIT = 50;
 const EXPORTS = {
   css: { build: buildCssExport, file: 'palette-studio.css', mime: 'text/css' },
@@ -53,6 +55,7 @@ const undoStack = [];
 let lastEdit = { id: null, at: 0 };
 let toastTimer = null;
 let toastHideTimer = null;
+let adjustment = null;
 const els = {};
 
 const $ = (id) => document.getElementById(id);
@@ -103,7 +106,8 @@ function sanitiseSettings(raw) {
   const polarity = raw.polarity === 'light' || raw.polarity === 'dark' ? raw.polarity : null;
   const tint = raw.tint === 'neutral' ? 'neutral' : 'tinted';
   const format = Object.hasOwn(COLOR_FORMATS, raw.format) ? raw.format : 'hex';
-  return { scheme, polarity, tint, format };
+  const moods = Array.isArray(raw.moods) ? [...new Set(raw.moods.filter((word) => MOOD_WORDS.includes(word)))] : [];
+  return { scheme, polarity, tint, format, moods };
 }
 
 function sanitisePaletteData(raw) {
@@ -263,6 +267,7 @@ function applyFreshPalette() {
     scheme: state.settings.scheme,
     polarity: state.settings.polarity,
     tint: state.settings.tint,
+    moods: state.settings.moods,
   });
   state.swatches = fresh.swatches.map((swatch) => ({
     id: makeId(),
@@ -861,6 +866,7 @@ function handleGenerate() {
     scheme: state.settings.scheme,
     polarity: state.settings.polarity,
     tint: state.settings.tint,
+    moods: state.settings.moods,
   });
 
   if (result.ok) {
@@ -1318,6 +1324,62 @@ function copyLink() {
   );
 }
 
+function renderAdjustment() {
+  els.adjustPreview.innerHTML = state.swatches.map((swatch) => `<span style="background:${swatch.hex}" title="${swatch.hex}"></span>`).join('');
+  for (const input of els.adjustForm.querySelectorAll('input[type="range"]')) {
+    const value = adjustment.values[input.name];
+    input.value = value;
+    input.parentElement.querySelector('output').value = value > 0 ? `+${value}` : String(value);
+  }
+  renderPalette();
+}
+
+function openAdjustDialog() {
+  if (getChecks().some((check) => !check.pass)) {
+    showToast('Fix the failing contrast checks before adjusting the palette.');
+    return;
+  }
+  if (state.swatches.every((swatch) => swatch.locked)) {
+    showToast('Unlock a swatch to adjust the palette.');
+    return;
+  }
+  adjustment = {
+    swatches: state.swatches.map((swatch) => ({ ...swatch })),
+    values: { hue: 0, saturation: 0, brightness: 0, temperature: 0 },
+  };
+  els.adjustStatus.textContent = '';
+  renderAdjustment();
+  openDialog(els.adjustDialog);
+}
+
+function finishAdjustment(apply) {
+  if (!adjustment) return;
+  const preview = state.swatches;
+  state.swatches = adjustment.swatches;
+  if (apply && preview.some((swatch, index) => swatch.hex !== state.swatches[index].hex)) {
+    pushHistory();
+    state.swatches = preview;
+    lastEdit = { id: null, at: 0 };
+    saveWorkspace();
+  }
+  adjustment = null;
+  closeDialog(els.adjustDialog);
+  renderPalette();
+}
+
+function openMoodDialog() {
+  for (const input of els.moodChoices.querySelectorAll('input')) {
+    input.checked = state.settings.moods.includes(input.value);
+  }
+  openDialog(els.moodDialog);
+}
+
+function updateMoodButtons() {
+  const label = state.settings.moods.length ? `Mood (${state.settings.moods.length})` : 'Mood';
+  els.moodButton.textContent = label;
+  els.simulatorMood.textContent = label;
+}
+
 function openSettingsDialog() {
   const scheme = state.settings.scheme ?? '';
   const polarity = state.settings.polarity ?? '';
@@ -1406,7 +1468,7 @@ function handleGlobalKeydown(event) {
   if (event.defaultPrevented || event.altKey || (isSpace && (event.ctrlKey || event.metaKey))) return;
   const target = event.target;
   // Text fields keep their own undo; other controls keep Space.
-  const blocked = isUndo ? 'input[type="text"], textarea, [contenteditable="true"]' : 'input, textarea, select, a, summary, [contenteditable="true"]';
+  const blocked = isUndo ? 'input[type="text"], textarea, [contenteditable="true"]' : 'button, input, textarea, select, a, summary, [contenteditable="true"]';
   if (target instanceof Element && target.closest(blocked)) return;
   const dialog = topmostOpenDialog();
   if (dialog && dialog !== els.simulator) return;
@@ -1424,6 +1486,51 @@ function bindEvents() {
   els.simulatorGenerate.addEventListener('click', handleGenerate);
   els.simulatorRotate.addEventListener('click', rotateSimulatorRoles);
   els.settingsButton.addEventListener('click', openSettingsDialog);
+  els.adjustButton.addEventListener('click', openAdjustDialog);
+  els.simulatorAdjust.addEventListener('click', openAdjustDialog);
+  els.adjustClose.addEventListener('click', () => finishAdjustment(false));
+  els.adjustCancel.addEventListener('click', () => finishAdjustment(false));
+  els.adjustDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    finishAdjustment(false);
+  });
+  els.adjustReset.addEventListener('click', () => {
+    adjustment.values = { hue: 0, saturation: 0, brightness: 0, temperature: 0 };
+    state.swatches = adjustment.swatches.map((swatch) => ({ ...swatch }));
+    els.adjustStatus.textContent = '';
+    renderAdjustment();
+  });
+  els.adjustForm.addEventListener('input', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'range') return;
+    const result = limitAdjustment(adjustment.swatches, state.roleMap, adjustment.values, input.name, Number(input.value));
+    adjustment.values[input.name] = result.value;
+    state.swatches = result.swatches;
+    els.adjustStatus.textContent = result.limited ? 'Adjustment limited to keep all active contrast checks passing.' : '';
+    renderAdjustment();
+  });
+  els.adjustForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    finishAdjustment(true);
+  });
+  els.moodButton.addEventListener('click', openMoodDialog);
+  els.simulatorMood.addEventListener('click', openMoodDialog);
+  els.moodClose.addEventListener('click', () => closeDialog(els.moodDialog));
+  els.moodCancel.addEventListener('click', () => closeDialog(els.moodDialog));
+  els.moodClear.addEventListener('click', () => {
+    for (const input of els.moodChoices.querySelectorAll('input')) input.checked = false;
+  });
+  els.moodForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    state.settings = {
+      ...state.settings,
+      moods: [...els.moodChoices.querySelectorAll('input:checked')].map((input) => input.value),
+    };
+    updateMoodButtons();
+    saveWorkspace();
+    closeDialog(els.moodDialog);
+    handleGenerate();
+  });
   els.simulatorSettings.addEventListener('click', openSettingsDialog);
   els.settingsClose.addEventListener('click', () => closeDialog(els.settingsDialog));
   els.settingsCancel.addEventListener('click', () => closeDialog(els.settingsDialog));
@@ -1468,7 +1575,20 @@ function bindEvents() {
     showToast(`${target.file} downloaded.`);
   });
   els.undoButton.addEventListener('click', undo);
-  els.copyAllButton.addEventListener('click', copyAll);
+  els.copyAllButton.addEventListener('click', () => {
+    copyAll();
+    els.copyMenu.open = false;
+    els.copyMenu.querySelector('summary').focus();
+  });
+  document.addEventListener('click', (event) => {
+    if (!els.copyMenu.contains(event.target)) els.copyMenu.open = false;
+  });
+  els.copyMenu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !els.copyMenu.open) return;
+    event.preventDefault();
+    els.copyMenu.open = false;
+    els.copyMenu.querySelector('summary').focus();
+  });
   els.copyLinkButton.addEventListener('click', copyLink);
   els.formatSelect.addEventListener('change', () => {
     if (!Object.hasOwn(COLOR_FORMATS, els.formatSelect.value)) return;
@@ -1481,6 +1601,8 @@ function bindEvents() {
   handleDialogBackdrop(els.savedDialog, () => closeDialog(els.savedDialog));
   handleDialogBackdrop(els.exportDialog, () => closeDialog(els.exportDialog));
   handleDialogBackdrop(els.settingsDialog, () => closeDialog(els.settingsDialog));
+  handleDialogBackdrop(els.moodDialog, () => closeDialog(els.moodDialog));
+  handleDialogBackdrop(els.adjustDialog, () => finishAdjustment(false));
   handleDialogBackdrop(els.conflictDialog, () => closeDialog(els.conflictDialog));
   handleDialogBackdrop(els.confirmDialog, () => settleConfirm(false));
 
@@ -1506,7 +1628,23 @@ function cacheElements() {
     palette: $('palette'),
     sizeSelect: $('palette-size'),
     generateButton: $('generate-button'),
+    toolbarSaved: document.querySelector('.toolbar-saved'),
     settingsButton: $('settings-button'),
+    adjustButton: $('adjust-button'),
+    adjustDialog: $('adjust-dialog'),
+    adjustForm: $('adjust-form'),
+    adjustPreview: $('adjust-preview'),
+    adjustStatus: $('adjust-status'),
+    adjustClose: $('adjust-close'),
+    adjustCancel: $('adjust-cancel'),
+    adjustReset: $('adjust-reset'),
+    moodButton: $('mood-button'),
+    moodDialog: $('mood-dialog'),
+    moodForm: $('mood-form'),
+    moodChoices: $('mood-choices'),
+    moodClose: $('mood-close'),
+    moodCancel: $('mood-cancel'),
+    moodClear: $('mood-clear'),
     schemeLabel: $('scheme-label'),
     polarityLabel: $('polarity-label'),
     schemeChip: $('scheme-chip'),
@@ -1519,6 +1657,8 @@ function cacheElements() {
     simulatorButton: $('simulator-button'),
     simulator: $('simulator'),
     simulatorGenerate: $('simulator-generate'),
+    simulatorMood: $('simulator-mood'),
+    simulatorAdjust: $('simulator-adjust'),
     simulatorRotate: $('simulator-rotate'),
     simulatorSettings: $('simulator-settings'),
     simulatorClose: $('simulator-close'),
@@ -1538,6 +1678,7 @@ function cacheElements() {
     exportPreview: $('export-preview'),
     undoButton: $('undo-button'),
     copyAllButton: $('copy-all-button'),
+    copyMenu: $('copy-menu'),
     copyLinkButton: $('copy-link-button'),
     formatSelect: $('color-format'),
     exportCopy: $('export-copy'),
@@ -1561,11 +1702,22 @@ function cacheElements() {
 
 function init() {
   cacheElements();
+  const compactToolbar = window.matchMedia('(max-width: 1420px)');
+  const placeSavedButtons = () => {
+    const container = document.querySelector(compactToolbar.matches ? '.toolbar-main' : '.toolbar');
+    container.append(els.toolbarSaved);
+  };
+  placeSavedButtons();
+  compactToolbar.addEventListener('change', placeSavedButtons);
   savedPalettes = loadSavedPalettes();
   const stored = loadWorkspace();
   const shared = loadHashPalette();
   const hexList = (data) => data.swatches.map((swatch) => swatch.hex).join();
   state.settings = stored ? stored.settings : { ...DEFAULT_SETTINGS };
+  els.moodChoices.innerHTML = MOOD_WORDS.map((word) =>
+    `<label class="choice"><input type="checkbox" name="mood" value="${word}"><span class="choice-body">${word}</span></label>`,
+  ).join('');
+  updateMoodButtons();
   if (stored) adoptPaletteData(stored);
   if (shared && !(stored && hexList(shared) === hexList(stored))) {
     // A share link replaces the workspace palette; Undo brings the old one back.

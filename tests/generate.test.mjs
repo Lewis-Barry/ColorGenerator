@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { contrastRatio, hexToOklch, normalizeHex } from '../js/color.js';
+import { MOOD_COLOURS, MOOD_WORDS, pickMoodColour } from '../js/mood.js';
 import {
   activePairs,
   addSwatches,
@@ -28,6 +29,44 @@ function failingPairs(swatches) {
 function assertCompliant(swatches, label) {
   assert.equal(failingPairs(swatches).length, 0, `${label}: ${JSON.stringify(failingPairs(swatches))}`);
 }
+
+test('mood words weight each associated colour and do not duplicate selections', () => {
+  assert.equal(new Set(MOOD_WORDS).size, MOOD_WORDS.length);
+  assert.equal(pickMoodColour([], () => 0), null);
+  assert.equal(pickMoodColour(['unknown'], () => 0), null);
+  assert.equal(pickMoodColour(['danger'], () => 0), 'red');
+  assert.equal(pickMoodColour(['danger'], () => 0.4), 'yellow');
+  assert.equal(pickMoodColour(['danger'], () => 0.9), 'orange');
+  assert.equal(pickMoodColour(['danger', 'danger', 'caution'], () => 0.3), 'yellow');
+  assert.ok(MOOD_COLOURS.white.words.includes('tranquillity'));
+});
+
+test('mood generation steers accents while respecting contrast, canvas and locks', () => {
+  for (const [word, hue] of [['love', 25], ['nature', 145]]) {
+    for (const scheme of SCHEMES) {
+      const palette = generateFresh({ size: 8, moods: [word], scheme, rng: createRng(42) });
+      const actual = hexToOklch(palette.swatches.find((swatch) => swatch.role === 'accent').hex).h;
+      assert.ok(Math.abs(((actual - hue + 540) % 360) - 180) < 35, `${word}/${scheme}: ${actual}`);
+      assertCompliant(palette.swatches, `${word}/${scheme}`);
+    }
+  }
+  for (const [word, polarity] of [['grief', 'dark'], ['purity', 'light']]) {
+    for (const size of [3, 5, 8]) {
+      const palette = generateFresh({ size, moods: [word], rng: createRng(size) });
+      assert.equal(palette.polarity, polarity);
+      assert.ok(palette.swatches.every((swatch) => hexToOklch(swatch.hex).c < 0.03));
+      assertCompliant(palette.swatches, `${word}/${size}`);
+    }
+  }
+  const explicit = generateFresh({ size: 5, moods: ['grief'], polarity: 'light', rng: createRng(4) });
+  assert.equal(explicit.polarity, 'light');
+  const swatches = withIds(explicit.swatches);
+  swatches[2].locked = true;
+  const regenerated = regenerate({ swatches, moods: ['nature'], rng: createRng(6) });
+  assert.equal(regenerated.ok, true);
+  assert.equal(regenerated.swatches[2].hex, swatches[2].hex);
+  assertCompliant(regenerated.swatches, 'locked accent');
+});
 
 test('rolesForSize returns the expected role sequence', () => {
   assert.deepEqual(rolesForSize(3), ['background', 'text', 'accent']);

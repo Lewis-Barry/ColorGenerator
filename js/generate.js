@@ -286,7 +286,7 @@ function sampleCandidates(role, bands, bgHex, surfaceHex, hue, rng, count, neutr
     const actual = hexToOklch(hex);
     if (role === 'accent' && !neutralAccent && actual.c < 0.035) continue;
     seen.add(hex);
-    candidates.push({ hex, l: actual.l });
+    candidates.push({ hex, l: actual.l, c: actual.c });
   }
   return candidates;
 }
@@ -308,7 +308,7 @@ function preferredPick(primary, fallback, filter, rng) {
   return null;
 }
 
-function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accentHue, rng, neutral, neutralAccent }) {
+function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accentHue, rng, neutral, neutralAccent, vividAccent }) {
   const textHue = wrapHue(baseHue + rand(rng, -6, 6));
   const mutedHue = wrapHue(textHue + rand(rng, -8, 8));
   const accentHueJittered = wrapHue(accentHue + rand(rng, -5, 5));
@@ -379,9 +379,11 @@ function selectForegrounds({ hasMuted, fixed, bgHex, surfaceHex, baseHue, accent
     const distinct = (item) => !excluded.has(item.hex);
     // Prefer an accent that also stands 3:1 apart from body text, so it never reads as text.
     const standsOut = accentPrimary.filter((item) => distinct(item) && passesContrast(item.hex, textHex, AA_UI));
-    const chosen = standsOut.length
-      ? pick(standsOut, rng)
-      : preferredPick(accentPrimary, accentFallback, distinct, rng);
+    const primary = accentPrimary.filter(distinct);
+    const candidates = standsOut.length ? standsOut : primary.length ? primary : accentFallback.filter(distinct);
+    const maxChroma = vividAccent && candidates.length ? Math.max(...candidates.map((item) => item.c)) : 0;
+    const preferred = vividAccent ? candidates.filter((item) => item.c >= maxChroma * 0.95) : candidates;
+    const chosen = preferred.length ? pick(preferred, rng) : null;
     if (!chosen) return null;
     accentHex = chosen.hex;
   }
@@ -537,6 +539,7 @@ function solveCore({ size, fixed, rng, preferredScheme = null, preferredPolarity
       rng,
       neutral,
       neutralAccent: neutralMood,
+      vividAccent: Boolean(mood) && !neutralMood,
     });
     if (!selection) continue;
 

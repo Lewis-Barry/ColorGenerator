@@ -4,7 +4,7 @@ export const MOOD_COLOURS = {
   blue: { hue: 250, words: ['wisdom', 'dependability', 'calm', 'peace', 'relaxation', 'coolness', 'sadness'] },
   green: { hue: 145, words: ['nature', 'freshness', 'health', 'renewal', 'prosperity', 'jealousy'] },
   yellow: { hue: 100, words: ['hope', 'optimism', 'fun', 'joy', 'happiness', 'warmth', 'danger', 'caution'] },
-  orange: { hue: 55, words: ['energy', 'warmth', 'optimism', 'abundance', 'kindness', 'warning', 'danger'] },
+  orange: { hue: 45, words: ['energy', 'warmth', 'optimism', 'abundance', 'kindness', 'warning', 'danger'] },
   purple: { hue: 310, words: ['royalty', 'nobility', 'glamour', 'mystery', 'luxury'] },
   black: { hue: null, words: ['elegance', 'power', 'sophistication', 'strength', 'luxury', 'sadness', 'grief'] },
   white: { hue: null, words: ['purity', 'simplicity', 'tranquillity', 'peace', 'openness'] },

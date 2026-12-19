@@ -881,6 +881,9 @@ function handleGenerate() {
     state.roleMap = canonicalRoleMap(state.swatches);
     renderPalette();
     saveWorkspace();
+    if (state.settings.moods.length && state.swatches.some((swatch) => swatch.locked && CORE_ROLE_ORDER.includes(swatch.role))) {
+      showToast('Locked core colours override mood. Unlock them to use it.');
+    }
     return;
   }
 

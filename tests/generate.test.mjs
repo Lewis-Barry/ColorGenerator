@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { contrastRatio, hexToOklch, normalizeHex } from '../js/color.js';
+import { contrastRatio, hexToOklch, hexToRgb, normalizeHex } from '../js/color.js';
 import { MOOD_COLOURS, MOOD_WORDS, pickMoodColour } from '../js/mood.js';
 import {
   activePairs,
@@ -66,6 +66,23 @@ test('mood generation steers accents while respecting contrast, canvas and locks
   assert.equal(regenerated.ok, true);
   assert.equal(regenerated.swatches[2].hex, swatches[2].hex);
   assertCompliant(regenerated.swatches, 'locked accent');
+});
+
+test('warning repeatedly generates vivid red-orange accents while retaining AA', () => {
+  const swatches = withIds(generateFresh({ size: 5, rng: createRng(123) }).swatches);
+  for (const polarity of ['light', 'dark']) {
+    let vivid = 0;
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const result = regenerate({ swatches, moods: ['warning'], polarity, rng: createRng(seed) });
+      assert.equal(result.ok, true);
+      const accent = result.swatches.find((swatch) => swatch.role === 'accent');
+      const { r, g, b } = hexToRgb(accent.hex);
+      assert.ok(r > g && r > b, `${polarity}/${seed}: ${accent.hex}`);
+      if (hexToOklch(accent.hex).c >= 0.15) vivid += 1;
+      assertCompliant(result.swatches, `${polarity}/${seed}`);
+    }
+    assert.ok(vivid >= 32, `${polarity}: ${vivid} vivid accents`);
+  }
 });
 
 test('rolesForSize returns the expected role sequence', () => {

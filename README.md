@@ -50,7 +50,7 @@ Lock a swatch to keep its colour while the others regenerate. Type a brand colou
 
 A locked colour that cannot meet its ratio opens a conflict dialog. Yellow as the accent on a light canvas is one example.
 
-**Mood** lets you select words that weight the colour families used for new palettes. Words shared by several families contribute to each, and multiple matches increase a family's weight. Clear the selection to return to unrestricted generation. Locked core colours take priority over mood, as do explicit canvas settings; contrast requirements still apply. Mood preferences stay in the local workspace, not share links or saved palettes.
+**Mood** lets you select words that weight the accent colour family for new palettes, favouring vivid colours that pass contrast checks. Words shared by several families contribute to each, and multiple matches increase a family's weight. Clear the selection to return to unrestricted generation. Locking any core colour overrides mood; explicit canvas settings and contrast requirements still apply. Mood preferences stay in the local workspace, not share links or saved palettes.
 
 **Adjust** previews palette-wide hue, saturation, brightness and temperature changes. Locked swatches stay unchanged, and each slider stops before an active contrast pairing fails. The starting palette must pass the active checks. Apply keeps the adjustment as one undoable change; Cancel restores the original.
 

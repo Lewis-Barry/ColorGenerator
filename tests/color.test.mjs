@@ -6,6 +6,7 @@ import {
   contrastRatio,
   hexToOklch,
   hexToRgb,
+  meetsRatio,
   normalizeHex,
   oklchToHex,
   passesContrast,
@@ -46,7 +47,17 @@ test('relative luminance runs from black to white', () => {
 });
 
 test('in-gamut hex colours survive an OKLCH round trip', () => {
-  for (const hex of ['#000000', '#FFFFFF', '#A8763E', '#F7F3E3', '#ECF0F1', '#6F1A07', '#2B2118', '#2F6FED', '#0B7A53']) {
+  for (const hex of [
+    '#000000',
+    '#FFFFFF',
+    '#A8763E',
+    '#F7F3E3',
+    '#ECF0F1',
+    '#6F1A07',
+    '#2B2118',
+    '#2F6FED',
+    '#0B7A53',
+  ]) {
     assert.equal(oklchToHex(hexToOklch(hex)), hex, hex);
   }
 });
@@ -67,9 +78,26 @@ test('out-of-gamut OKLCH requests map to valid in-gamut hex', () => {
 });
 
 test('bestOverlayColor always clears 4.5:1 with pure black or white', () => {
-  for (const hex of ['#000000', '#FFFFFF', '#777777', '#A8763E', '#6F1A07', '#ECF0F1', '#FFD400', '#2F6FED']) {
+  for (const hex of [
+    '#000000',
+    '#FFFFFF',
+    '#777777',
+    '#A8763E',
+    '#6F1A07',
+    '#ECF0F1',
+    '#FFD400',
+    '#2F6FED',
+  ]) {
     const overlay = bestOverlayColor(hex);
     assert.ok(['#000000', '#FFFFFF'].includes(overlay));
     assert.ok(contrastRatio(hex, overlay) >= 4.5, `${hex} with ${overlay}`);
+  }
+});
+
+test('contrast comparisons accept equality and floating-point noise without rounding failures up', () => {
+  for (const threshold of [3, 4.5]) {
+    assert.equal(meetsRatio(threshold, threshold), true);
+    assert.equal(meetsRatio(threshold - 0.5e-9, threshold), true);
+    assert.equal(meetsRatio(threshold - 2e-9, threshold), false);
   }
 });

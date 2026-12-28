@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withIds } from './fixtures.mjs';
 
 import { activePairs, canonicalRoleMap, createRng, generateFresh } from '../js/generate.js';
 import { contrastRatio, formatColor } from '../js/color.js';
@@ -11,11 +12,8 @@ import {
   buildTailwindExport,
   buildTokens,
   formatRatio,
+  prepareExport,
 } from '../js/export.js';
-
-function withIds(swatches) {
-  return swatches.map((swatch, index) => ({ id: `s${index + 1}`, ...swatch }));
-}
 
 const NOW = new Date('2026-12-18T14:32:00Z');
 
@@ -27,11 +25,23 @@ test('formatRatio truncates so near-threshold failures cannot display as passing
 });
 
 test('CSS export contains active role variables and a passing header', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(120) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'analogous',
+    polarity: 'light',
+    rng: createRng(120),
+  });
   const swatches = withIds(fresh.swatches);
   const roleMap = canonicalRoleMap(swatches);
   const checks = activePairs(roleMap, swatches);
-  const css = buildCssExport({ swatches, roleMap, scheme: fresh.scheme, polarity: fresh.polarity, checks, now: NOW });
+  const css = buildCssExport({
+    swatches,
+    roleMap,
+    scheme: fresh.scheme,
+    polarity: fresh.polarity,
+    checks,
+    now: NOW,
+  });
 
   const byId = new Map(swatches.map((swatch) => [swatch.id, swatch]));
   for (const role of ['background', 'surface', 'text', 'muted', 'accent']) {
@@ -45,7 +55,12 @@ test('CSS export contains active role variables and a passing header', () => {
 });
 
 test('CSS export follows the active simulator mapping and includes supports', () => {
-  const fresh = generateFresh({ size: 7, scheme: 'triadic', polarity: 'dark', rng: createRng(121) });
+  const fresh = generateFresh({
+    size: 7,
+    scheme: 'triadic',
+    polarity: 'dark',
+    rng: createRng(121),
+  });
   const swatches = withIds(fresh.swatches);
   const roleMap = { ...canonicalRoleMap(swatches) };
   const textSwatch = swatches.find((swatch) => swatch.role === 'text');
@@ -54,7 +69,14 @@ test('CSS export follows the active simulator mapping and includes supports', ()
   roleMap.text = accentSwatch.id;
 
   const checks = activePairs(roleMap, swatches);
-  const css = buildCssExport({ swatches, roleMap, scheme: fresh.scheme, polarity: fresh.polarity, checks, now: NOW });
+  const css = buildCssExport({
+    swatches,
+    roleMap,
+    scheme: fresh.scheme,
+    polarity: fresh.polarity,
+    checks,
+    now: NOW,
+  });
   assert.ok(css.includes(`  --color-text: ${accentSwatch.hex};`));
   assert.ok(css.includes(`  --color-accent: ${textSwatch.hex};`));
   assert.ok(css.includes('--color-support-1:'));
@@ -64,7 +86,12 @@ test('CSS export follows the active simulator mapping and includes supports', ()
 });
 
 test('CSS export lists failing pairings in the warning header', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'complementary', polarity: 'light', rng: createRng(122) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'complementary',
+    polarity: 'light',
+    rng: createRng(122),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) =>
     swatch.role === 'background' || swatch.role === 'text' ? { ...swatch, hex: '#777777' } : swatch,
   );
@@ -73,10 +100,20 @@ test('CSS export lists failing pairings in the warning header', () => {
   const failing = checks.filter((check) => !check.pass);
   assert.ok(failing.length > 0);
 
-  const css = buildCssExport({ swatches, roleMap, scheme: fresh.scheme, polarity: fresh.polarity, checks, now: NOW });
+  const css = buildCssExport({
+    swatches,
+    roleMap,
+    scheme: fresh.scheme,
+    polarity: fresh.polarity,
+    checks,
+    now: NOW,
+  });
   assert.ok(css.includes(`WCAG 2.2 AA role pairings: ${failing.length} failing`));
   for (const check of failing) {
-    assert.ok(css.includes(`${check.label}: ${formatRatio(check.ratio)} (needs ${check.required}:1)`), check.label);
+    assert.ok(
+      css.includes(`${check.label}: ${formatRatio(check.ratio)} (needs ${check.required}:1)`),
+      check.label,
+    );
   }
   assert.ok(css.startsWith('/* Palette studio export'));
   assert.ok(css.trimEnd().endsWith('}'));
@@ -102,7 +139,14 @@ test('Tailwind, JSON and ASE exports carry every token', () => {
   const fresh = generateFresh({ size: 6, scheme: 'triadic', polarity: 'light', rng: createRng(7) });
   const swatches = withIds(fresh.swatches);
   const roleMap = canonicalRoleMap(swatches);
-  const input = { swatches, roleMap, scheme: fresh.scheme, polarity: fresh.polarity, checks: activePairs(roleMap, swatches), now: NOW };
+  const input = {
+    swatches,
+    roleMap,
+    scheme: fresh.scheme,
+    polarity: fresh.polarity,
+    checks: activePairs(roleMap, swatches),
+    now: NOW,
+  };
   const tokens = buildTokens(input);
   assert.equal(tokens.length, 5 + 1 + 8 + 18);
 
@@ -132,4 +176,22 @@ test('formatColor writes CSS-ready strings', () => {
   assert.equal(formatColor('#FFFFFF', 'hsl'), 'hsl(0, 0%, 100%)');
   assert.equal(formatColor('#FFFFFF', 'oklch'), 'oklch(1.000 0.000 0)');
   assert.match(formatColor('#E4002B', 'oklch'), /^oklch\(0\.\d{3} 0\.\d{3} \d+\)$/);
+});
+
+test('export snapshots keep binary downloads separate from previews and fall back to CSS', () => {
+  const fresh = generateFresh({ size: 3, rng: createRng(18) });
+  const swatches = withIds(fresh.swatches);
+  const roleMap = canonicalRoleMap(swatches);
+  const input = { ...fresh, swatches, roleMap, checks: activePairs(roleMap, swatches), now: NOW };
+  const binary = prepareExport(input, 'ase');
+  assert.equal(binary.file, 'palette-studio.ase');
+  assert.equal(binary.canCopy, false);
+  assert.ok(binary.data instanceof Uint8Array);
+  assert.match(binary.text, /31 swatches/);
+  assert.ok(binary.text.includes(swatches[2].hex));
+  const fallback = prepareExport(input, 'unknown');
+  assert.equal(fallback.file, 'palette-studio.css');
+  assert.equal(fallback.text, buildCssExport(input));
+  assert.equal(fallback.data, fallback.text);
+  assert.equal(fallback.canCopy, true);
 });

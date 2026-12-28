@@ -5,6 +5,14 @@ export const AA_LARGE = 3;
 export const AA_UI = 3;
 
 const EPSILON = 1e-9;
+const GAMUT_SEARCH_STEPS = 24;
+export const LIGHT_CANVAS_MIN = 0.6;
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+export const wrapHue = (hue) => ((hue % 360) + 360) % 360;
+
+export function polarityFor(hex) {
+  return hexToOklch(hex).l >= LIGHT_CANVAS_MIN ? 'light' : 'dark';
+}
 
 export function normalizeHex(input) {
   if (typeof input !== 'string') return null;
@@ -31,7 +39,7 @@ export function hexToRgb(hex) {
 
 export function rgbToHex({ r, g, b }) {
   const toByte = (value) =>
-    Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0').toUpperCase();
+    clamp(Math.round(value), 0, 255).toString(16).padStart(2, '0').toUpperCase();
   return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
 }
 
@@ -40,7 +48,7 @@ function toLinear(channel) {
 }
 
 function toGamma(channel) {
-  const clamped = Math.max(0, Math.min(1, channel));
+  const clamped = clamp(channel, 0, 1);
   return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055;
 }
 
@@ -100,15 +108,15 @@ function inGamut(rgb) {
 
 // Converts OKLCH to a displayable sRGB hex, reducing chroma until it fits the gamut.
 export function oklchToHex({ l, c, h }) {
-  const L = Math.max(0, Math.min(1, l));
+  const L = clamp(l, 0, 1);
   const C = Math.max(0, c);
-  const H = ((h % 360) + 360) % 360;
+  const H = wrapHue(h);
 
   let linear = oklchToLinearRgb({ l: L, c: C, h: H });
   if (!inGamut(linear)) {
     let low = 0;
     let high = C;
-    for (let i = 0; i < 24; i += 1) {
+    for (let i = 0; i < GAMUT_SEARCH_STEPS; i += 1) {
       const mid = (low + high) / 2;
       if (inGamut(oklchToLinearRgb({ l: L, c: mid, h: H }))) low = mid;
       else high = mid;
@@ -136,8 +144,12 @@ export function contrastRatio(hexA, hexB) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+export function meetsRatio(ratio, threshold) {
+  return ratio >= threshold - EPSILON;
+}
+
 export function passesContrast(hexA, hexB, threshold) {
-  return contrastRatio(hexA, hexB) >= threshold - EPSILON;
+  return meetsRatio(contrastRatio(hexA, hexB), threshold);
 }
 
 export function bestOverlayColor(hex) {
@@ -146,30 +158,42 @@ export function bestOverlayColor(hex) {
   return white >= black ? '#FFFFFF' : '#000000';
 }
 
-export const COLOR_FORMATS = { hex: 'HEX', rgb: 'RGB', hsl: 'HSL', oklch: 'OKLCH' };
+function formatHsl({ r, g, b }) {
+  const [red, green, blue] = [r / 255, g / 255, b / 255];
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const lightness = (max + min) / 2;
+  const delta = max - min;
+  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
+  let sector = 0;
+  if (delta !== 0) {
+    if (max === red) sector = ((green - blue) / delta) % 6;
+    else if (max === green) sector = (blue - red) / delta + 2;
+    else sector = (red - green) / delta + 4;
+  }
+  const hue = Math.round((sector * 60 + 360) % 360);
+  return `hsl(${hue}, ${Math.round(saturation * 100)}%, ${Math.round(lightness * 100)}%)`;
+}
 
-// CSS-ready string for a hex colour in the chosen format.
+function formatOklch(rgb) {
+  const { l, c, h } = rgbToOklch(rgb);
+  const hue = c < 0.0005 ? 0 : Math.round(h);
+  return `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hue})`;
+}
+
+const formatters = {
+  hex: rgbToHex,
+  rgb: ({ r, g, b }) => `rgb(${r}, ${g}, ${b})`,
+  hsl: formatHsl,
+  oklch: formatOklch,
+};
+
+export const COLOR_FORMATS = Object.fromEntries(
+  Object.keys(formatters).map((key) => [key, key.toUpperCase()]),
+);
+
 export function formatColor(hex, format = 'hex') {
-  const { r, g, b } = hexToRgb(hex);
-  if (format === 'rgb') return `rgb(${r}, ${g}, ${b})`;
-  if (format === 'hsl') {
-    const [rn, gn, bn] = [r / 255, g / 255, b / 255];
-    const max = Math.max(rn, gn, bn);
-    const min = Math.min(rn, gn, bn);
-    const l = (max + min) / 2;
-    const d = max - min;
-    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-    let h = 0;
-    if (d !== 0) {
-      if (max === rn) h = ((gn - bn) / d) % 6;
-      else if (max === gn) h = (bn - rn) / d + 2;
-      else h = (rn - gn) / d + 4;
-    }
-    return `hsl(${Math.round((h * 60 + 360) % 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
-  }
-  if (format === 'oklch') {
-    const { l, c, h } = rgbToOklch({ r, g, b });
-    return `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${c < 0.0005 ? 0 : Math.round(h)})`;
-  }
-  return normalizeHex(hex);
+  const rgb = hexToRgb(hex);
+  const formatter = Object.hasOwn(formatters, format) ? formatters[format] : formatters.hex;
+  return formatter(rgb);
 }

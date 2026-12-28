@@ -12,7 +12,7 @@ const profiles = {
   romance: mood(354, 22, 0.13, 0.6),
   delicacy: mood(342, 312, 0.06, 1),
   softness: mood(350, 18, 0.075, 0.9),
-  nurture: mood(8, 65, 0.10, 0.8),
+  nurture: mood(8, 65, 0.1, 0.8),
   optimism: mood(85, 350, 0.18, 1),
   playfulness: mood(350, 104, 0.22, 0.8),
   fun: mood(336, 96, 0.21, 0.5),
@@ -33,7 +33,7 @@ const profiles = {
   jealousy: mood(129, 283, 0.18, -0.5),
 
   hope: mood(97, 215, 0.13, 1),
-  joy: mood(89, 34, 0.20, 0.8),
+  joy: mood(89, 34, 0.2, 0.8),
   happiness: mood(100, 43, 0.18, 0.9),
   warmth: mood(62, 94, 0.15, 0.6),
   caution: mood(88, 265, 0.19, -0.4),
@@ -59,6 +59,11 @@ const profiles = {
 
 export const MOOD_WORDS = Object.keys(profiles).sort();
 
+function average(parts, key) {
+  return parts.reduce((sum, part) => sum + part[key], 0) / parts.length;
+}
+
+// Alphabetical order breaks ties independently of click order.
 export function blendMoods(words) {
   if (!words.length) return null;
   const selected = new Set(words);
@@ -69,11 +74,11 @@ export function blendMoods(words) {
   parts.sort((a, b) => b.chroma - a.chroma);
   const [lead, ...others] = parts;
   const neutrals = parts.filter((part) => part.accent === null);
-  const average = (items, key) => items.reduce((sum, part) => sum + part[key], 0) / items.length;
+  const canvasVotes = neutrals.length ? neutrals : parts;
   return {
     accent: lead.accent ?? lead.base,
     companions: others.length ? others.map((part) => part.accent ?? part.base) : [lead.base],
     chroma: (lead.chroma + average(parts, 'chroma')) / 2,
-    tone: average(neutrals.length ? neutrals : parts, 'tone'),
+    tone: average(canvasVotes, 'tone'),
   };
 }

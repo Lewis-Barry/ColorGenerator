@@ -109,21 +109,25 @@ Saved palettes and the current workspace are stored in the browser's local stora
 npm test
 ```
 
-The tests use Node's built-in test runner and were last run on Node 26.
+The tests use Node's built-in test runner. Seeded fixtures check the colours and random draw order through generation, resizing and regeneration.
 
 ## Project files
 
 | Path | Contents |
 |---|---|
-| `index.html`, `styles.css`, `favicon.svg` | Page, styling and browser tab icon |
-| `js/app.js` | Interface, storage, undo and share links |
-| `js/adjust.js` | Contrast-constrained palette adjustments |
-| `js/generate.js` | Harmony rules and the contrast-constrained generator |
-| `js/mood.js` | Mood profiles and blending |
-| `js/color.js` | Colour conversion and WCAG contrast |
-| `js/derive.js` | Derived colours |
-| `js/export.js` | CSS, Tailwind, JSON and ASE exports |
-| `tests/` | Generator, colour and export tests |
+| `index.html`, `favicon.svg` | Page, icons, control templates and simulator mockups |
+| `styles.css`, `css/` | Toolbar and swatches, simulator, previews, dialogs and responsive layout |
+| `js/app.js` | Startup, palette changes and event wiring |
+| `js/ui/` | Controls, dialogs, keyboard shortcuts, feedback and rendering |
+| `js/workspace.js`, `js/history.js` | Stored palettes, settings, share links and undo snapshots |
+| `js/roles.js` | Palette sizes, role order, rotation and contrast pairings |
+| `js/generate.js` | Generation, retries, conflict reporting and resizing |
+| `js/harmony.js`, `js/mood.js` | Harmony schemes, mood profiles and blending |
+| `js/layers.js`, `js/foregrounds.js`, `js/supports.js` | Colour selection for each group of roles |
+| `js/random.js` | Seeded randomness and sampling |
+| `js/color.js`, `js/adjust.js` | Colour conversion, WCAG thresholds and constrained adjustments |
+| `js/derive.js`, `js/export.js` | Derived colours and CSS, Tailwind, JSON and ASE exports |
+| `tests/` | Node tests and fixtures |
 
 ## Licence
 

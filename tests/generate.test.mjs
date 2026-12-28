@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withIds } from './fixtures.mjs';
 
 import { contrastRatio, hexToOklch, hexToRgb, normalizeHex } from '../js/color.js';
 import {
@@ -16,17 +17,16 @@ import {
 
 const SCHEMES = Object.keys(HARMONY_SCHEMES);
 
-function withIds(swatches, start = 1) {
-  return swatches.map((swatch, index) => ({ id: `s${start + index}`, ...swatch }));
-}
-
 function failingPairs(swatches) {
-  const items = swatches.map((swatch, index) => (swatch.id ? swatch : { id: `check-${index}`, ...swatch }));
+  const items = swatches.map((swatch, index) =>
+    swatch.id ? swatch : { id: `check-${index}`, ...swatch },
+  );
   return activePairs(canonicalRoleMap(items), items).filter((check) => !check.pass);
 }
 
 function assertCompliant(swatches, label) {
-  assert.equal(failingPairs(swatches).length, 0, `${label}: ${JSON.stringify(failingPairs(swatches))}`);
+  const failures = failingPairs(swatches);
+  assert.equal(failures.length, 0, `${label}: ${JSON.stringify(failures)}`);
 }
 
 test('Calm and Nature combine a cool canvas with a green accent regardless of word order', () => {
@@ -49,7 +49,13 @@ test('Calm and Nature combine a cool canvas with a green accent regardless of wo
 test('a four-word blend carries its third and fourth colours into the surface and added support', () => {
   const moods = ['warning', 'nature', 'calm', 'softness'];
   const { swatches, scheme } = generateFresh({ size: 5, moods, rng: createRng(3) });
-  const { added } = addSwatches({ existing: swatches, newSize: 6, scheme, moods, rng: createRng(4) });
+  const { added } = addSwatches({
+    existing: swatches,
+    newSize: 6,
+    scheme,
+    moods,
+    rng: createRng(4),
+  });
   const palette = [...swatches, ...added];
   const hue = (role) => hexToOklch(palette.find((swatch) => swatch.role === role).hex).h;
   assert.ok(hue('accent') > 20 && hue('accent') < 60);
@@ -62,7 +68,10 @@ test('a four-word blend carries its third and fourth colours into the surface an
 test('soft and energetic words in the same family use different colour strengths', () => {
   for (const polarity of ['light', 'dark']) {
     for (let seed = 1; seed <= 12; seed += 1) {
-      const accent = (word) => hexToOklch(generateFresh({ size: 5, polarity, rng: createRng(seed), moods: [word] }).swatches[2].hex);
+      const accent = (word) =>
+        hexToOklch(
+          generateFresh({ size: 5, polarity, rng: createRng(seed), moods: [word] }).swatches[2].hex,
+        );
       assert.ok(accent('softness').c < accent('playfulness').c * 0.65);
       assert.ok(accent('kindness').c < accent('warning').c);
     }
@@ -71,9 +80,15 @@ test('soft and energetic words in the same family use different colour strengths
 
 test('a neutral mood sets the canvas without removing the colour of another mood', () => {
   for (const scheme of SCHEMES) {
-    const generate = (polarity) => generateFresh({
-      size: 8, scheme, polarity, tint: 'neutral', moods: ['royalty', 'elegance'], rng: createRng(5),
-    });
+    const generate = (polarity) =>
+      generateFresh({
+        size: 8,
+        scheme,
+        polarity,
+        tint: 'neutral',
+        moods: ['royalty', 'elegance'],
+        rng: createRng(5),
+      });
     for (const polarity of [null, 'light']) {
       const result = generate(polarity);
       assert.equal(result.polarity, polarity ?? 'dark');
@@ -91,7 +106,13 @@ test('expanding a neutral mood keeps added colours near-grey', () => {
     for (const size of [3, 5]) {
       const moods = [word];
       const { swatches, scheme } = generateFresh({ size, moods, rng: createRng(1) });
-      const { added } = addSwatches({ existing: swatches, newSize: 8, moods, scheme, rng: createRng(42) });
+      const { added } = addSwatches({
+        existing: swatches,
+        newSize: 8,
+        moods,
+        scheme,
+        rng: createRng(42),
+      });
       assert.ok(added.every((swatch) => hexToOklch(swatch.hex).c < 0.03));
       assertCompliant([...swatches, ...added], `${word} ${size} to 8`);
     }
@@ -101,7 +122,8 @@ test('expanding a neutral mood keeps added colours near-grey', () => {
 test('locked supports constrain the mood canvas or report an actionable conflict', () => {
   const swatches = withIds(generateFresh({ size: 6, rng: createRng(1) }).swatches);
   swatches[5] = { ...swatches[5], hex: '#08A2AA', locked: true };
-  const generate = (polarity) => regenerate({ swatches, moods: ['purity'], polarity, rng: createRng(1) });
+  const generate = (polarity) =>
+    regenerate({ swatches, moods: ['purity'], polarity, rng: createRng(1) });
   const result = generate(null);
   assert.equal(result.ok, true);
   assert.equal(result.swatches[5].hex, '#08A2AA');
@@ -124,7 +146,10 @@ test('locked supports constrain the mood canvas or report an actionable conflict
 });
 
 test('mood generation steers accents while respecting contrast, canvas and locks', () => {
-  for (const [word, hue] of [['love', 25], ['nature', 145]]) {
+  for (const [word, hue] of [
+    ['love', 25],
+    ['nature', 145],
+  ]) {
     for (const scheme of SCHEMES) {
       const palette = generateFresh({ size: 8, moods: [word], scheme, rng: createRng(42) });
       const actual = hexToOklch(palette.swatches.find((swatch) => swatch.role === 'accent').hex).h;
@@ -132,7 +157,10 @@ test('mood generation steers accents while respecting contrast, canvas and locks
       assertCompliant(palette.swatches, `${word}/${scheme}`);
     }
   }
-  for (const [word, polarity] of [['grief', 'dark'], ['purity', 'light']]) {
+  for (const [word, polarity] of [
+    ['grief', 'dark'],
+    ['purity', 'light'],
+  ]) {
     for (const size of [3, 5, 8]) {
       const palette = generateFresh({ size, moods: [word], rng: createRng(size) });
       assert.equal(palette.polarity, polarity);
@@ -140,7 +168,12 @@ test('mood generation steers accents while respecting contrast, canvas and locks
       assertCompliant(palette.swatches, `${word}/${size}`);
     }
   }
-  const explicit = generateFresh({ size: 5, moods: ['grief'], polarity: 'light', rng: createRng(4) });
+  const explicit = generateFresh({
+    size: 5,
+    moods: ['grief'],
+    polarity: 'light',
+    rng: createRng(4),
+  });
   assert.equal(explicit.polarity, 'light');
   const swatches = withIds(explicit.swatches);
   swatches[2].locked = true;
@@ -242,8 +275,20 @@ test('rotating a custom role map preserves shared roles and reports invalid mapp
   ]);
   const custom = { background: 's3', surface: 's3', text: 's1', muted: 's1', accent: 's2' };
   const rotated = rotateRoleMap(custom, swatches);
-  assert.deepEqual(rotated, { background: 's1', surface: 's1', text: 's2', muted: 's2', accent: 's3' });
-  assert.deepEqual(custom, { background: 's3', surface: 's3', text: 's1', muted: 's1', accent: 's2' });
+  assert.deepEqual(rotated, {
+    background: 's1',
+    surface: 's1',
+    text: 's2',
+    muted: 's2',
+    accent: 's3',
+  });
+  assert.deepEqual(custom, {
+    background: 's3',
+    surface: 's3',
+    text: 's1',
+    muted: 's1',
+    accent: 's2',
+  });
   assert.throws(() => rotateRoleMap({ ...custom, accent: 'missing' }, swatches), /accent/);
 });
 
@@ -259,16 +304,30 @@ test('fresh palettes pass AA for every scheme, polarity and size', () => {
           assert.equal(result.scheme, scheme);
           assert.equal(result.polarity, polarity);
           assert.equal(result.swatches.length, size);
-          assert.deepEqual(result.swatches.map((swatch) => swatch.role), rolesForSize(size));
+          assert.deepEqual(
+            result.swatches.map((swatch) => swatch.role),
+            rolesForSize(size),
+          );
           for (const swatch of result.swatches) {
-            assert.equal(normalizeHex(swatch.hex), swatch.hex, `${size}/${scheme}/${polarity}/${run}`);
+            assert.equal(
+              normalizeHex(swatch.hex),
+              swatch.hex,
+              `${size}/${scheme}/${polarity}/${run}`,
+            );
             assert.equal(swatch.locked, false);
           }
           assertCompliant(result.swatches, `${size}/${scheme}/${polarity}/${run}`);
           const hexes = result.swatches.map((swatch) => swatch.hex);
-          assert.equal(new Set(hexes).size, size, `duplicate colours in ${size}/${scheme}/${polarity}/${run}`);
+          assert.equal(
+            new Set(hexes).size,
+            size,
+            `duplicate colours in ${size}/${scheme}/${polarity}/${run}`,
+          );
           const accent = result.swatches.find((swatch) => swatch.role === 'accent');
-          assert.ok(hexToOklch(accent.hex).c >= 0.035, `accent chroma in ${size}/${scheme}/${polarity}/${run}`);
+          assert.ok(
+            hexToOklch(accent.hex).c >= 0.035,
+            `accent chroma in ${size}/${scheme}/${polarity}/${run}`,
+          );
         }
       }
     }
@@ -285,7 +344,13 @@ test('fresh palettes include colourful roles and deep reds without sacrificing c
       assertCompliant(swatches, `${polarity}/${seed}`);
       for (const swatch of swatches) {
         const colour = hexToOklch(swatch.hex);
-        if (colour.h >= 15 && colour.h <= 40 && colour.l >= 0.25 && colour.l <= 0.42 && colour.c >= 0.07) {
+        if (
+          colour.h >= 15 &&
+          colour.h <= 40 &&
+          colour.l >= 0.25 &&
+          colour.l <= 0.42 &&
+          colour.c >= 0.07
+        ) {
           deepReds += 1;
         }
         if (swatch.role === 'background' && colour.c >= 0.05) colourfulBackgrounds += 1;
@@ -294,7 +359,10 @@ test('fresh palettes include colourful roles and deep reds without sacrificing c
     }
     // Accents are mid-tone fills now, so deep reds mostly come from text and supports.
     assert.ok(deepReds >= 5, `${polarity}: ${deepReds} deep reds`);
-    assert.ok(colourfulBackgrounds >= 50, `${polarity}: ${colourfulBackgrounds} colourful backgrounds`);
+    assert.ok(
+      colourfulBackgrounds >= 50,
+      `${polarity}: ${colourfulBackgrounds} colourful backgrounds`,
+    );
     assert.ok(colourfulText >= 50, `${polarity}: ${colourfulText} colourful text colours`);
   }
 });
@@ -306,7 +374,10 @@ test('support colours and accents stay visible at 3:1 on background and surface'
     for (const swatch of swatches) {
       if (swatch.role !== 'accent' && !swatch.role.startsWith('support-')) continue;
       for (const layer of ['background', 'surface']) {
-        assert.ok(contrastRatio(swatch.hex, hexOf(layer)) >= 3, `seed ${seed}: ${swatch.role} on ${layer}`);
+        assert.ok(
+          contrastRatio(swatch.hex, hexOf(layer)) >= 3,
+          `seed ${seed}: ${swatch.role} on ${layer}`,
+        );
       }
     }
   }
@@ -323,7 +394,12 @@ test('background and surface are never near-identical', () => {
 test('a neutral tint keeps canvas and text near-grey while the accent stays colourful', () => {
   for (const polarity of ['light', 'dark']) {
     for (let seed = 1; seed <= 150; seed += 1) {
-      const { swatches } = generateFresh({ size: 5, polarity, tint: 'neutral', rng: createRng(seed) });
+      const { swatches } = generateFresh({
+        size: 5,
+        polarity,
+        tint: 'neutral',
+        rng: createRng(seed),
+      });
       assertCompliant(swatches, `neutral ${polarity}/${seed}`);
       for (const swatch of swatches) {
         const chroma = hexToOklch(swatch.hex).c;
@@ -339,7 +415,9 @@ test('common brand colours lock as the accent without conflicts', () => {
     for (let seed = 1; seed <= 40; seed += 1) {
       const base = withIds(generateFresh({ size: 5, rng: createRng(seed + 9000) }).swatches);
       const swatches = base.map((swatch) =>
-        swatch.role === 'accent' ? { ...swatch, hex: brand, locked: true } : { ...swatch, locked: false },
+        swatch.role === 'accent'
+          ? { ...swatch, hex: brand, locked: true }
+          : { ...swatch, locked: false },
       );
       const result = regenerate({ swatches, rng: createRng(seed), tint: 'neutral' });
       assert.equal(result.ok, true, `${brand} seed ${seed}`);
@@ -386,9 +464,10 @@ test('requested scheme and canvas settings control regeneration', () => {
 });
 
 test('a requested canvas does not silently override a locked background', () => {
-  const light = withIds(generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(201) }).swatches).map(
-    (swatch) => ({ ...swatch, locked: swatch.role === 'background' }),
-  );
+  const light = withIds(
+    generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(201) })
+      .swatches,
+  ).map((swatch) => ({ ...swatch, locked: swatch.role === 'background' }));
   const before = JSON.stringify(light);
   const conflict = regenerate({ swatches: light, rng: createRng(202), polarity: 'dark' });
   assert.equal(conflict.ok, false);
@@ -398,9 +477,9 @@ test('a requested canvas does not silently override a locked background', () => 
   assert.equal(conflict.polarityConflict, 'dark');
   assert.equal(JSON.stringify(light), before);
 
-  const dark = withIds(generateFresh({ size: 5, scheme: 'triadic', polarity: 'dark', rng: createRng(204) }).swatches).map(
-    (swatch) => ({ ...swatch, locked: swatch.role === 'background' }),
-  );
+  const dark = withIds(
+    generateFresh({ size: 5, scheme: 'triadic', polarity: 'dark', rng: createRng(204) }).swatches,
+  ).map((swatch) => ({ ...swatch, locked: swatch.role === 'background' }));
   const darkConflict = regenerate({ swatches: dark, rng: createRng(205), polarity: 'light' });
   assert.equal(darkConflict.ok, false);
   assert.deepEqual(darkConflict.blockers, ['background']);
@@ -408,20 +487,35 @@ test('a requested canvas does not silently override a locked background', () => 
 });
 
 test('a requested canvas rejects a locked accent that cannot meet AA on that canvas', () => {
-  const base = withIds(generateFresh({ size: 5, scheme: 'complementary', polarity: 'light', rng: createRng(211) }).swatches);
-  const swatches = base.map((swatch) =>
-    swatch.role === 'accent' ? { ...swatch, hex: '#FFFF00', locked: true } : { ...swatch, locked: false },
+  const base = withIds(
+    generateFresh({ size: 5, scheme: 'complementary', polarity: 'light', rng: createRng(211) })
+      .swatches,
   );
-  const result = regenerate({ swatches, rng: createRng(212), scheme: 'complementary', polarity: 'light' });
+  const swatches = base.map((swatch) =>
+    swatch.role === 'accent'
+      ? { ...swatch, hex: '#FFFF00', locked: true }
+      : { ...swatch, locked: false },
+  );
+  const result = regenerate({
+    swatches,
+    rng: createRng(212),
+    scheme: 'complementary',
+    polarity: 'light',
+  });
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'conflict');
   assert.deepEqual(result.blockers, ['accent']);
 });
 
 test('requested settings succeed when the locked accent fits the canvas', () => {
-  const base = withIds(generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(221) }).swatches);
+  const base = withIds(
+    generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(221) })
+      .swatches,
+  );
   const swatches = base.map((swatch) =>
-    swatch.role === 'accent' ? { ...swatch, hex: '#F59E0B', locked: true } : { ...swatch, locked: false },
+    swatch.role === 'accent'
+      ? { ...swatch, hex: '#F59E0B', locked: true }
+      : { ...swatch, locked: false },
   );
   for (let seed = 1; seed <= 6; seed += 1) {
     const result = regenerate({
@@ -439,13 +533,25 @@ test('requested settings succeed when the locked accent fits the canvas', () => 
 });
 
 test('fresh generation is deterministic for a given seed', () => {
-  const first = generateFresh({ size: 5, scheme: 'triadic', polarity: 'light', rng: createRng(42) });
-  const second = generateFresh({ size: 5, scheme: 'triadic', polarity: 'light', rng: createRng(42) });
+  const first = generateFresh({
+    size: 5,
+    scheme: 'triadic',
+    polarity: 'light',
+    rng: createRng(42),
+  });
+  const second = generateFresh({
+    size: 5,
+    scheme: 'triadic',
+    polarity: 'light',
+    rng: createRng(42),
+  });
   assert.deepEqual(first, second);
 });
 
 test('locked colours and roles survive regeneration while the rest is rebuilt', () => {
-  const base = withIds(generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(11) }).swatches);
+  const base = withIds(
+    generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(11) }).swatches,
+  );
   const lockedRoles = new Set(['background', 'text', 'accent']);
   const prepared = base.map((swatch) => ({ ...swatch, locked: lockedRoles.has(swatch.role) }));
   const before = JSON.stringify(prepared);
@@ -491,7 +597,9 @@ test('each single locked core role can be regenerated around', () => {
 });
 
 test('dark background and bright accent locks can be completed', () => {
-  const base = withIds(generateFresh({ size: 5, scheme: 'triadic', polarity: 'dark', rng: createRng(55) }).swatches);
+  const base = withIds(
+    generateFresh({ size: 5, scheme: 'triadic', polarity: 'dark', rng: createRng(55) }).swatches,
+  );
   const swatches = base.map((swatch) => {
     if (swatch.role === 'background') return { ...swatch, hex: '#1F2937', locked: true };
     if (swatch.role === 'accent') return { ...swatch, hex: '#F59E0B', locked: true };
@@ -508,12 +616,19 @@ test('dark background and bright accent locks can be completed', () => {
 });
 
 test('all core swatches locked rebuilds supports and keeps the core', () => {
-  const fresh = generateFresh({ size: 8, scheme: 'tetradic', polarity: 'dark', rng: createRng(88) });
+  const fresh = generateFresh({
+    size: 8,
+    scheme: 'tetradic',
+    polarity: 'dark',
+    rng: createRng(88),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) => ({
     ...swatch,
     locked: !swatch.role.startsWith('support-'),
   }));
-  const coreBefore = swatches.filter((swatch) => !swatch.role.startsWith('support-')).map((swatch) => swatch.hex);
+  const coreBefore = swatches
+    .filter((swatch) => !swatch.role.startsWith('support-'))
+    .map((swatch) => swatch.hex);
 
   const result = regenerate({ swatches, rng: createRng(99) });
   assert.equal(result.ok, true);
@@ -525,15 +640,28 @@ test('all core swatches locked rebuilds supports and keeps the core', () => {
 });
 
 test('all swatches locked on a passing palette returns the same colours', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'monochrome', polarity: 'light', rng: createRng(4) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'monochrome',
+    polarity: 'light',
+    rng: createRng(4),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) => ({ ...swatch, locked: true }));
   const result = regenerate({ swatches, rng: createRng(5) });
   assert.equal(result.ok, true);
-  assert.deepEqual(result.swatches.map((swatch) => swatch.hex), swatches.map((swatch) => swatch.hex));
+  assert.deepEqual(
+    result.swatches.map((swatch) => swatch.hex),
+    swatches.map((swatch) => swatch.hex),
+  );
 });
 
 test('all swatches locked on a failing palette reports the conflict', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'monochrome', polarity: 'light', rng: createRng(6) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'monochrome',
+    polarity: 'light',
+    rng: createRng(6),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) => ({
     ...swatch,
     locked: true,
@@ -548,7 +676,12 @@ test('all swatches locked on a failing palette reports the conflict', () => {
 });
 
 test('conflicting locked pairings return a conflict with blockers and leave input untouched', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'complementary', polarity: 'light', rng: createRng(12) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'complementary',
+    polarity: 'light',
+    rng: createRng(12),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) => {
     if (swatch.role === 'background') return { ...swatch, hex: '#888888', locked: true };
     if (swatch.role === 'text') return { ...swatch, hex: '#FFFFFF', locked: true };
@@ -571,7 +704,12 @@ test('conflicting locked pairings return a conflict with blockers and leave inpu
 });
 
 test('conflicting accent and background locks are reported', () => {
-  const fresh = generateFresh({ size: 4, scheme: 'analogous', polarity: 'light', rng: createRng(21) });
+  const fresh = generateFresh({
+    size: 4,
+    scheme: 'analogous',
+    polarity: 'light',
+    rng: createRng(21),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) => {
     if (swatch.role === 'background') return { ...swatch, hex: '#FFFFFF', locked: true };
     if (swatch.role === 'accent') return { ...swatch, hex: '#FFFF00', locked: true };
@@ -584,7 +722,12 @@ test('conflicting accent and background locks are reported', () => {
 });
 
 test('unsatisfiable locks without one failing pair are reported as a conflict', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'triadic', polarity: 'light', rng: createRng(31) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'triadic',
+    polarity: 'light',
+    rng: createRng(31),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) => {
     if (swatch.role === 'background') return { ...swatch, hex: '#777777', locked: true };
     if (swatch.role === 'surface') return { ...swatch, hex: '#FFFFFF', locked: true };
@@ -599,7 +742,12 @@ test('unsatisfiable locks without one failing pair are reported as a conflict', 
 });
 
 test('activePairs flags manual edits against the active role map', () => {
-  const fresh = generateFresh({ size: 5, scheme: 'analogous', polarity: 'light', rng: createRng(3) });
+  const fresh = generateFresh({
+    size: 5,
+    scheme: 'analogous',
+    polarity: 'light',
+    rng: createRng(3),
+  });
   const swatches = withIds(fresh.swatches).map((swatch) =>
     swatch.role === 'background' || swatch.role === 'text' ? { ...swatch, hex: '#777777' } : swatch,
   );
@@ -626,33 +774,60 @@ test('adding swatches keeps existing colours and generates compliant new roles',
       const fresh = generateFresh({ size: from, rng: createRng(seed) });
       const existing = withIds(fresh.swatches);
       const before = JSON.stringify(existing);
-      const result = addSwatches({ existing, newSize: to, rng: createRng(seed + 5000), scheme: fresh.scheme });
+      const result = addSwatches({
+        existing,
+        newSize: to,
+        rng: createRng(seed + 5000),
+        scheme: fresh.scheme,
+      });
       assert.equal(JSON.stringify(existing), before, 'existing swatches were mutated');
-      const expectedMissing = rolesForSize(to).filter((role) => !existing.some((item) => item.role === role));
-      assert.deepEqual(result.added.map((item) => item.role), expectedMissing, `${from} to ${to}`);
+      const expectedMissing = rolesForSize(to).filter(
+        (role) => !existing.some((item) => item.role === role),
+      );
+      assert.deepEqual(
+        result.added.map((item) => item.role),
+        expectedMissing,
+        `${from} to ${to}`,
+      );
       for (const added of result.added) {
         assert.equal(normalizeHex(added.hex), added.hex);
       }
       const full = [...existing, ...withIds(result.added, 100)];
       assert.equal(full.length, to);
-      assert.deepEqual(full.map((item) => item.role), rolesForSize(to));
+      assert.deepEqual(
+        full.map((item) => item.role),
+        rolesForSize(to),
+      );
       assertCompliant(full, `add ${from} to ${to} run ${run}`);
     }
   }
 });
 
 test('adding a surface or muted swatch still works when existing colours already fail AA', () => {
-  const fresh = generateFresh({ size: 3, scheme: 'analogous', polarity: 'light', rng: createRng(71) });
+  const fresh = generateFresh({
+    size: 3,
+    scheme: 'analogous',
+    polarity: 'light',
+    rng: createRng(71),
+  });
   const existing = withIds(fresh.swatches).map((swatch) =>
     swatch.role === 'background' || swatch.role === 'text' ? { ...swatch, hex: '#777777' } : swatch,
   );
 
   for (const newSize of [4, 5]) {
-    const result = addSwatches({ existing, newSize, rng: createRng(72 + newSize), scheme: fresh.scheme });
+    const result = addSwatches({
+      existing,
+      newSize,
+      rng: createRng(72 + newSize),
+      scheme: fresh.scheme,
+    });
     const expectedMissing = rolesForSize(newSize).filter(
       (role) => !existing.some((item) => item.role === role),
     );
-    assert.deepEqual(result.added.map((item) => item.role), expectedMissing);
+    assert.deepEqual(
+      result.added.map((item) => item.role),
+      expectedMissing,
+    );
     for (const added of result.added) assert.equal(normalizeHex(added.hex), added.hex);
     const full = [...existing, ...withIds(result.added, 100)];
     assert.equal(full.length, newSize);
@@ -675,4 +850,53 @@ test('a fresh tinted surface sits on a scheme hue the accent leaves free', () =>
     checked += 1;
   }
   assert.ok(checked > 40, `only ${checked} palettes were colourful enough to check`);
+});
+
+// Captured before the generator refactor. Later stages consume the same random stream.
+test('seeded mood, expansion and locked regeneration preserve colours and draw order', () => {
+  const random = createRng(91234);
+  let draws = 0;
+  function rng() {
+    draws++;
+    return random();
+  }
+  const colours = (swatches) => swatches.map((swatch) => swatch.hex);
+  const fresh = generateFresh({ size: 5, tint: 'neutral', moods: ['calm', 'nature'], rng });
+  assert.equal(fresh.scheme, 'triadic');
+  assert.equal(fresh.polarity, 'light');
+  assert.deepEqual(colours(fresh.swatches), [
+    '#E0E2EA',
+    '#313236',
+    '#1F9164',
+    '#F9FDFA',
+    '#4D4E54',
+  ]);
+  assert.equal(draws, 1196);
+
+  const { added } = addSwatches({
+    existing: fresh.swatches,
+    newSize: 8,
+    scheme: fresh.scheme,
+    rng,
+  });
+  assert.deepEqual(colours(added), ['#441F14', '#007145', '#004B30']);
+  assert.equal(draws, 1250);
+
+  const swatches = [...fresh.swatches, ...added];
+  swatches[2].locked = true;
+  swatches[6].locked = true;
+  const regenerated = regenerate({ swatches, rng, moods: ['energy'] });
+  assert.equal(regenerated.scheme, 'split');
+  assert.equal(regenerated.polarity, 'dark');
+  assert.deepEqual(colours(regenerated.swatches), [
+    '#2A0009',
+    '#FFC3D1',
+    '#1F9164',
+    '#003A49',
+    '#ECA9A8',
+    '#E34B64',
+    '#007145',
+    '#0093BB',
+  ]);
+  assert.equal(draws, 1992);
 });

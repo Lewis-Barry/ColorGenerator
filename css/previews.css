@@ -45,7 +45,7 @@
   gap: 20px;
   min-height: 76px;
   padding: 16px 5%;
-  background: var(--m-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--m-text) 20%, transparent);
 }
 
 .preview-nav-links {
@@ -150,7 +150,6 @@
   position: relative;
   min-height: 340px;
   overflow: hidden;
-  background: var(--m-surface);
 }
 
 /* Supermarket */
@@ -179,7 +178,7 @@
   top: 40%;
   left: 46%;
   width: 29%;
-  background: var(--m-text);
+  outline: 5px solid var(--m-bg);
 }
 
 .market-leaf {
@@ -188,6 +187,7 @@
   height: 10%;
   border-radius: 100% 0;
   background: var(--m-muted);
+  outline: 4px solid var(--m-bg);
   transform: rotate(-35deg);
 }
 
@@ -268,20 +268,10 @@
 }
 
 .product-art-three {
-  background: var(--m-text);
-  color: var(--m-bg);
+  color: var(--m-text);
 }
 
 /* Sparkling drink */
-.fizz {
-  background: var(--m-accent);
-  color: var(--m-on-accent);
-}
-
-.fizz-nav {
-  background: var(--m-accent);
-}
-
 .fizz-brand {
   font-size: 25px;
   font-weight: 900;
@@ -304,7 +294,7 @@
 
 .fizz-nav-pill {
   padding: 10px 15px;
-  border: 1px solid var(--m-on-accent);
+  border: 1px solid var(--m-accent);
   border-radius: 100px;
   font-size: 10px;
   font-weight: 800;
@@ -329,20 +319,10 @@
   letter-spacing: -0.07em;
 }
 
-.fizz-copy p {
-  color: var(--m-on-accent);
-}
-
 .fizz-button {
   border-radius: 100px;
-  background: var(--m-bg);
-  color: var(--m-accent-text);
   font-size: 10px;
   letter-spacing: 0.04em;
-}
-
-.fizz-art {
-  background: var(--m-accent);
 }
 
 .fizz-orbit {
@@ -351,7 +331,7 @@
   aspect-ratio: 1;
   top: 10%;
   left: 15%;
-  border: 1px solid var(--m-on-accent);
+  border: 1px solid var(--m-muted);
   border-radius: 50%;
   opacity: 0.55;
 }
@@ -371,11 +351,11 @@
   align-items: center;
   justify-content: center;
   gap: 18px;
-  border: 4px solid var(--m-on-accent);
+  border: 4px solid var(--m-bg);
   border-radius: 17% 17% 15% 15% / 5% 5% 8% 8%;
-  background: var(--m-bg);
-  color: var(--m-accent-text);
-  box-shadow: 15px 20px 0 color-mix(in srgb, var(--m-text) 15%, transparent);
+  background: var(--m-accent);
+  color: var(--m-on-accent);
+  box-shadow: 15px 20px 0 var(--m-surface);
   transform: rotate(-12deg);
 }
 
@@ -417,7 +397,7 @@
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background: var(--m-bg);
+  background: var(--m-surface);
   color: var(--m-accent-text);
   text-align: center;
   font-size: 10px;
@@ -429,7 +409,7 @@
 .fizz-ticker {
   overflow: hidden;
   padding: 14px;
-  border-top: 1px solid var(--m-on-accent);
+  background: var(--m-surface);
   text-align: center;
   white-space: nowrap;
   font-size: 10px;
@@ -608,8 +588,7 @@
   width: 10%;
   height: 45%;
   border-radius: 4px 4px 0 0;
-  background: var(--m-accent);
-  opacity: 0.5;
+  background: var(--m-muted);
 }
 
 .app-chart i:nth-child(2) {
@@ -626,7 +605,7 @@
 
 .app-chart i:nth-child(5) {
   height: 100%;
-  opacity: 1;
+  background: var(--m-accent);
 }
 
 .app-chart i:nth-child(6) {
@@ -702,15 +681,11 @@
   min-height: 480px;
 }
 
-.travel-landscape {
-  background: var(--m-surface);
-}
-
 .travel-sun {
   position: absolute;
-  top: 16%;
-  left: 18%;
-  width: 18%;
+  top: 10%;
+  left: 12%;
+  width: min(18%, 110px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--m-accent);
@@ -727,7 +702,7 @@
 
 .mountain-front {
   height: 58%;
-  background: var(--m-text);
+  background: var(--m-surface);
   clip-path: polygon(0 100%, 0 70%, 25% 35%, 46% 65%, 74% 14%, 100% 65%, 100% 100%);
 }
 
@@ -735,7 +710,7 @@
   position: absolute;
   bottom: 20px;
   left: 24px;
-  color: var(--m-bg);
+  color: var(--m-text);
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 0.1em;

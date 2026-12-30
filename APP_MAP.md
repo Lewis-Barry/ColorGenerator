@@ -123,7 +123,7 @@ The [single HTML page](index.html#L897) loads [`js/app.js`](js/app.js#L40) as an
 |---|---|
 | Theme, icons and controls | [styles.css](styles.css) defines variables, [toolbar](styles.css#L111), [copy menu](styles.css#L202) and [swatches](styles.css#L446). [Inline SVG symbols](index.html#L17) supply control icons. [favicon.svg](favicon.svg) is the tab icon. |
 | Responsive layout | [css/responsive.css](css/responsive.css#L27) sets `--compact-toolbar` at 1420px. [`placeSavedButtons`](js/ui/toolbar.js#L21) reads it on startup and resize to keep tab order aligned. See the [620px grid](css/responsive.css#L68), [480px labels](css/responsive.css#L258) and [reduced motion](css/responsive.css#L281). |
-| Simulator and previews | [css/simulator.css](css/simulator.css) owns the panel and [contrast table](css/simulator.css#L111). [css/previews.css](css/previews.css) styles the mockups. [Series styles](css/previews.css#L770) use `--c` and `--on`. |
+| Simulator and previews | [css/simulator.css](css/simulator.css) owns the panel and [contrast table](css/simulator.css#L111). [css/previews.css](css/previews.css) uses the background for pages and navigation, surface for panels, and accent with on-accent labels for buttons and the drink can. Activity bars use muted and accent at full opacity. [Series styles](css/previews.css#L745) use `--c` and `--on`. |
 | Dialogs | [css/dialogs.css](css/dialogs.css) covers [saved cards](css/dialogs.css#L80), [sliders](css/dialogs.css#L172), [scrolling mood form and sticky actions](css/dialogs.css#L255), [export](css/dialogs.css#L384), [conflicts](css/dialogs.css#L421) and [toast](css/dialogs.css#L449). |
 
 ## Running and testing
